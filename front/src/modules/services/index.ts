@@ -1,5 +1,14 @@
 import { ChangelogRepository, ChangelogService } from './changelog'
 import {
+  HistoryRepository,
+  HistoryService,
+  useHasHistoryKey,
+  useHistoryActions,
+  useHistoryConfig,
+  useHistoryLoad,
+  useHistorySelection
+} from './history'
+import {
   IndicatorsService,
   useIndicatorActions,
   useIndicatorComputations,
@@ -29,6 +38,7 @@ import {
   useAccountSummary,
   useFeeRates,
   useFills,
+  useIsPaused,
   useLedger,
   useLeverage,
   useLiquidationNotices,
@@ -52,6 +62,8 @@ import {
 export {
   ChangelogRepository,
   ChangelogService,
+  HistoryRepository,
+  HistoryService,
   IndicatorsService,
   LocaleService,
   MarketRepository,
@@ -65,6 +77,12 @@ export {
   useDocumentTitle,
   useFeeRates,
   useFills,
+  useHasHistoryKey,
+  useHistoryActions,
+  useHistoryConfig,
+  useHistoryLoad,
+  useHistorySelection,
+  useIsPaused,
   useIndicatorActions,
   useIndicatorComputations,
   useIndicatorLegendCollapsed,

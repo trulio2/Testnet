@@ -11,14 +11,67 @@ export const en: ITranslations = {
       resetConfirm:
         'Reset the account? Balances return to their starting amounts, and positions, spot holdings, open orders, fills and funds history are cleared.'
     },
+    backtest: {
+      title: 'Backtest',
+      description:
+        'Load past prices for a symbol and period to test strategies on.'
+    },
     changelog: {}
   },
   nav: {
     home: 'Home',
+    backtest: 'Backtest',
     wallet: 'Wallet',
     changelog: 'Changelog'
   },
   components: {
+    history: {
+      title: 'Price data',
+      result: 'Loaded prices',
+      symbol: 'Symbol',
+      timeframe: 'Candle size',
+      from: 'From',
+      to: 'To',
+      period: 'Last years',
+      years: '{count}Y',
+      source: 'Source',
+      sources: { binance: 'Binance', twelveData: 'Twelve Data' },
+      sourceNotes: {
+        binance:
+          'The same contract you trade here. It trades every day, and only since it was listed in the last year or so.',
+        twelveData:
+          'The real market, with much older prices. Stocks trade on weekdays only, in US market hours, and are adjusted for splits.'
+      },
+      key: 'Twelve Data API key',
+      saveKey: 'Save',
+      keyNote:
+        'Kept in this browser and sent only to Twelve Data. Use your own key: the free plan is for personal use.',
+      getKey: 'Get a free key',
+      keySaved: 'API key saved in this browser.',
+      removeKey: 'Remove',
+      load: 'Load prices',
+      cancel: 'Cancel',
+      empty: 'Choose a symbol and period, then load its prices.',
+      loading: 'Loading prices…',
+      waiting:
+        'Twelve Data limits requests per minute. This continues by itself in under a minute.',
+      loaded: '{count} candles from {source}, {from} to {to}',
+      startsLate: 'There are no earlier prices: these start on {date}.',
+      errors: {
+        invalidRange:
+          'Choose a start date before the end date, and not in the future.',
+        missingKey: 'Add your Twelve Data API key first.',
+        invalidKey: 'Twelve Data did not accept this API key.',
+        planLimit: 'Your Twelve Data plan does not include this symbol.',
+        dailyLimit:
+          'You have used all of your Twelve Data requests for today. They reset at midnight UTC.',
+        tooMany:
+          'That is more than 100,000 candles. Choose a shorter period or a larger candle size.',
+        noData: 'There are no prices for this period.',
+        unavailable:
+          'Could not load prices. Check your connection and try again.'
+      }
+    },
     ticker: {
       symbols: 'Symbols',
       change: '24h change',
@@ -52,6 +105,8 @@ export const en: ITranslations = {
       size: 'Size ({unit})',
       price: 'Price ({unit})',
       marketNote: 'Fills now at the best available price.',
+      paused:
+        'Paused until the time you were away can be checked. This is retried every 30 seconds.',
       mode: 'Mode',
       spot: 'Spot',
       canSpend: 'Can spend ({asset})',
@@ -218,6 +273,10 @@ export const en: ITranslations = {
       failed:
         'Could not load market data. Trading stays paused and this will try again shortly.',
       retry: 'Retry',
+      blocked:
+        'You can keep trading {available}. Open orders and positions on {waiting} wait, and are checked once their data can be loaded.',
+      continueWithout: 'Continue without them',
+      notChecked: 'Not checked yet: {waiting}.',
       nothingHappened: 'No orders filled and nothing was liquidated.',
       fill: '{market} {side} of {qty} {base} on {symbol} filled at {price} {quote}.',
       cancelled: 'Open orders cancelled: {count}.',

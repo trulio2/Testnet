@@ -34,6 +34,8 @@ export interface SymbolConfig {
   feed: MarketFeed
   feedSymbol: string
   feedLabel: string
+  // Its name on Twelve Data, where stocks and gold have older prices.
+  historySymbol?: string
   tickSize: number
   priceDecimals: number
   qtyDecimals: number

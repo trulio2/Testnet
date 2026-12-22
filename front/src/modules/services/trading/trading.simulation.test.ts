@@ -6,6 +6,7 @@ import type {
   TradeSide,
   TradingAccount
 } from '@/types'
+import { SYMBOLS } from '@/utils'
 import { createAccount, getLiquidationPrice } from './trading.engine'
 import { createHistory, type PricePoint } from './trading.history.fixture'
 import { replayTrades, runSimulation } from './trading.simulation'
@@ -64,7 +65,9 @@ async function simulate(
   const progress: number[] = []
   const result = await runSimulation({
     account,
-    start,
+    starts: Object.fromEntries(
+      Object.keys(SYMBOLS).map((symbol) => [symbol, start])
+    ),
     end,
     marks: {},
     source,
@@ -78,6 +81,83 @@ async function simulate(
 const prices = (events: SimulationEvent[]) => events.map(({ price }) => price)
 
 describe('runSimulation', () => {
+  describe('symbols that start at different times', () => {
+    const LATER = START + 2 * HOUR
+
+    const run = async (
+      account: TradingAccount,
+      points: Partial<Record<SymbolId, PricePoint[]>>
+    ) => {
+      const events: SimulationEvent[] = []
+
+      await runSimulation({
+        account,
+        starts: { BTCUSD: LATER, NVDAUSD: START },
+        end: START + 5 * HOUR,
+        marks: {},
+        source: createHistory(points),
+        onProgress: () => {},
+        onEvent: (event) => events.push(event)
+      })
+
+      return events
+    }
+
+    // NVDA alone liquidates near 65. A loss of 20 on BTC brings that up to near 86.
+    const withBoth = (btcOpenedAt: number): TradingAccount => ({
+      ...createAccount(),
+      balances: { USD: 36, BRL: 0 },
+      positions: {
+        BTCUSD: {
+          symbol: 'BTCUSD',
+          qty: 1,
+          avgEntry: 100,
+          updatedAt: btcOpenedAt
+        },
+        NVDAUSD: {
+          symbol: 'NVDAUSD',
+          qty: 1,
+          avgEntry: 100,
+          updatedAt: START - HOUR
+        }
+      }
+    })
+    const falling: Partial<Record<SymbolId, PricePoint[]>> = {
+      BTCUSD: [[START + 10 * MINUTE, 80]],
+      NVDAUSD: [[START + HOUR + 10 * MINUTE, 82]]
+    }
+
+    it('fills nothing before a symbol starts', async () => {
+      const events = await run(
+        withOrders(
+          order(1, 'buy', 95),
+          order(2, 'buy', 95, { symbol: 'NVDAUSD' })
+        ),
+        {
+          BTCUSD: [[START + HOUR, 90]],
+          NVDAUSD: [[START + HOUR + MINUTE, 90]]
+        }
+      )
+
+      expect(events.map(({ symbol }) => symbol)).toEqual(['NVDAUSD'])
+    })
+
+    it('still values its position with the prices from before', async () => {
+      const events = await run(withBoth(START - HOUR), falling)
+
+      expect(events.map(({ kind }) => kind)).toEqual([
+        'liquidation',
+        'liquidation'
+      ])
+    })
+
+    it('ignores prices from before its position was opened', async () => {
+      const events = await run(withBoth(START + 90 * MINUTE), falling)
+
+      expect(events).toEqual([])
+    })
+  })
+
   describe('the order things happen in', () => {
     const openOrders = () =>
       withOrders(

@@ -2,6 +2,8 @@
 // hooks that call IoC at module load, which would make this a circular import.
 import ChangelogRepository from '@/modules/services/changelog/changelog.repository'
 import ChangelogService from '@/modules/services/changelog/changelog.service'
+import HistoryRepository from '@/modules/services/history/history.repository'
+import HistoryService from '@/modules/services/history/history.service'
 import IndicatorsService from '@/modules/services/indicators/indicators.service'
 import LocaleService from '@/modules/services/locale/locale.service'
 import MarketRepository from '@/modules/services/market/market.repository'
@@ -10,6 +12,7 @@ import SessionService from '@/modules/services/session/session.service'
 import TradingService from '@/modules/services/trading/trading.service'
 import {
   type IChangelogRepository,
+  type IHistoryRepository,
   type IMarketRepository,
   type IMarketService,
   REPOSITORIES,
@@ -47,6 +50,16 @@ class IoC {
         break
       case REPOSITORIES.MARKET:
         newInstance = new MarketRepository()
+        break
+
+      case SERVICES.HISTORY:
+        newInstance = new HistoryService(
+          this.getOrCreateInstance<IHistoryRepository>(REPOSITORIES.HISTORY),
+          this.getOrCreateInstance<IMarketService>(SERVICES.MARKET)
+        )
+        break
+      case REPOSITORIES.HISTORY:
+        newInstance = new HistoryRepository()
         break
 
       case SERVICES.INDICATORS:

@@ -8,6 +8,7 @@ import type {
   ITradingService,
   LedgerEntry,
   LiquidationNotice,
+  MarketFeed,
   MarkPrices,
   Order,
   OrderDraft,
@@ -16,6 +17,7 @@ import type {
   Position,
   PositionView,
   PriceCrossing,
+  ProcessedTimes,
   SetFeeRatesResult,
   SetLeverageResult,
   SimulationEvent,
@@ -26,7 +28,7 @@ import type {
   TradeMarket,
   TradingAccount
 } from '@/types'
-import { CURRENCIES, getMidPrice } from '@/utils'
+import { CURRENCIES, getMidPrice, SYMBOLS } from '@/utils'
 import {
   addDeposit,
   cancelOpenOrder,
@@ -41,7 +43,7 @@ import {
   getSpendable,
   getSpotHoldingView,
   getUnrealizedPnl,
-  hasExposure,
+  isSymbolExposed,
   liquidateIfBreached,
   matchRestingOrders,
   submitOrder
@@ -59,6 +61,7 @@ const MINUTE_MS = 60_000
 const PROCESSED_SAVE_INTERVAL_MS = 5_000
 const SIMULATION_RETRY_MS = 30_000
 const MIN_VISIBLE_GAP_MS = MINUTE_MS
+const FEEDS = [...new Set(Object.values(SYMBOLS).map(({ feed }) => feed))]
 
 export default class TradingService implements ITradingService {
   private started = false
@@ -69,6 +72,9 @@ export default class TradingService implements ITradingService {
   private bufferedTrades: SymbolTrade[] = []
   private balancesBeforeRun: TradingAccount['balances'] | null = null
   private retryTimer: ReturnType<typeof setTimeout> | null = null
+  private resumeTimer: ReturnType<typeof setTimeout> | null = null
+  // Applied but not saved yet, because saving is throttled.
+  private unsavedTimes: Partial<ProcessedTimes> = {}
 
   constructor(private marketService: IMarketService) {}
 
@@ -84,17 +90,20 @@ export default class TradingService implements ITradingService {
 
     this.marketService.subscribeMarketEvents({
       onOpen: () => {
+        this.saveProcessedTimes()
         this.hasUnreplayedGap = true
         this.prepareSimulation()
       },
       onTrade: (symbol, trade) => {
+        if (this.isFeedPaused(SYMBOLS[symbol].feed)) return
+
         if (this.hasUnreplayedGap) {
           this.holdTrade(symbol, trade)
           return
         }
 
         this.matchOrders(symbol, { low: trade.price, high: trade.price })
-        this.recordProcessedTime(trade.time)
+        this.recordProcessedTime(SYMBOLS[symbol].feed, trade.time)
       },
       onBook: (symbol, { bids, asks }) => {
         const bestBid = bids[0]?.price
@@ -102,6 +111,7 @@ export default class TradingService implements ITradingService {
 
         if (
           this.hasUnreplayedGap ||
+          this.isFeedPaused(SYMBOLS[symbol].feed) ||
           bestBid === undefined ||
           bestAsk === undefined
         ) {
@@ -120,6 +130,35 @@ export default class TradingService implements ITradingService {
 
   public retrySimulation(): void {
     if (!this.isSimulating) this.prepareSimulation()
+  }
+
+  // Leaves out the feed that couldn't be loaded. Its orders and positions stay as
+  // they are, and its missed time is replayed once it can be loaded.
+  public continueWithoutBlocked(): void {
+    const { pausedFeeds, run, setPausedFeeds } = simulationStore.getState()
+
+    if (run?.status !== 'failed' || run.blockedSymbols.length === 0) return
+
+    setPausedFeeds([
+      ...new Set([
+        ...pausedFeeds,
+        ...run.blockedSymbols.map((symbol) => SYMBOLS[symbol].feed)
+      ])
+    ])
+    this.scheduleResume()
+    this.prepareSimulation()
+  }
+
+  public isPaused(symbol: SymbolId): boolean {
+    const { feed } = SYMBOLS[symbol]
+    const isFeedPaused = simulationStore(({ pausedFeeds }) =>
+      pausedFeeds.includes(feed)
+    )
+    const isExposed = tradingStore(({ account }) =>
+      this.isFeedExposed(account, feed)
+    )
+
+    return isFeedPaused && isExposed
   }
 
   public dismissSimulation(): void {
@@ -299,7 +338,11 @@ export default class TradingService implements ITradingService {
   }
 
   public placeOrder(request: OrderRequest): PlaceOrderResult {
-    if (!this.marketService.isLive(request.symbol) || this.hasUnreplayedGap) {
+    if (
+      !this.marketService.isLive(request.symbol) ||
+      this.hasUnreplayedGap ||
+      this.isFeedPaused(SYMBOLS[request.symbol].feed)
+    ) {
       return { ok: false, reason: 'marketUnavailable' }
     }
 
@@ -359,11 +402,12 @@ export default class TradingService implements ITradingService {
 
     this.retryTimer = null
 
-    const { account, lastProcessedAt } = tradingStore.getState()
     const { run, setRun } = simulationStore.getState()
+    const starts = Object.values(this.getSimulationStarts())
 
-    if (!hasExposure(account)) {
+    if (starts.length === 0) {
       this.hasUnreplayedGap = false
+      this.closeUnfinishedRun()
       return
     }
 
@@ -371,10 +415,27 @@ export default class TradingService implements ITradingService {
     setRun({
       status: 'running',
       isVisible: run?.isVisible ?? false,
-      checkedUpTo: this.getSimulationStart(account, lastProcessedAt),
+      checkedUpTo: Math.min(...starts),
       events: run?.events ?? [],
-      balances: []
+      balances: [],
+      blockedSymbols: []
     })
+  }
+
+  // Nothing is left to replay after a failure, but earlier rows are still worth
+  // showing.
+  private closeUnfinishedRun(): void {
+    const { run } = simulationStore.getState()
+
+    if (!run || run.status === 'done') return
+
+    this.isAwaitingTrade = false
+
+    if (run.events.length > 0) {
+      this.finishSimulation(run.events, tradingStore.getState().account)
+    } else {
+      this.dismissSimulation()
+    }
   }
 
   // The first live trade marks where history ends and the stream takes over, in the
@@ -392,12 +453,23 @@ export default class TradingService implements ITradingService {
   private async simulateGap(end: number): Promise<void> {
     this.isSimulating = true
 
-    const { account, lastProcessedAt, setAccount, setLastProcessedAt } =
-      tradingStore.getState()
-    const start = this.getSimulationStart(account, lastProcessedAt)
+    const { account, setAccount, setProcessedAt } = tradingStore.getState()
+    const starts = this.getSimulationStarts()
+    const start = Math.min(end, ...Object.values(starts))
+    const feeds = FEEDS.filter((feed) => !this.isFeedPaused(feed))
     const kept = simulationStore.getState().run?.events ?? []
     const marks = this.getLatestMarkPrices()
     let events: SimulationEvent[] = kept
+    let failedFeed: MarketFeed | undefined
+
+    const read = async <T>(symbol: SymbolId, request: Promise<T>) => {
+      try {
+        return await request
+      } catch (error) {
+        failedFeed = SYMBOLS[symbol].feed
+        throw error
+      }
+    }
 
     this.balancesBeforeRun ??= account.balances
     this.updateRun({
@@ -409,11 +481,19 @@ export default class TradingService implements ITradingService {
     try {
       const simulated = await runSimulation({
         account,
-        start,
+        starts,
         end,
         // Prices are taken from the history as it's replayed, not from now.
         marks: {},
-        source: this.marketService,
+        source: {
+          getHistoryCandles: (symbol, interval, options) =>
+            read(
+              symbol,
+              this.marketService.getHistoryCandles(symbol, interval, options)
+            ),
+          getHistoryTrades: (symbol, options) =>
+            read(symbol, this.marketService.getHistoryTrades(symbol, options))
+        },
         onProgress: (checkedUpTo) => this.updateRun({ checkedUpTo }),
         onEvent: (event) => {
           events = [...events, event]
@@ -423,13 +503,34 @@ export default class TradingService implements ITradingService {
       const live = replayTrades(simulated, this.bufferedTrades, {}, marks)
 
       setAccount(live.account)
-      setLastProcessedAt(this.bufferedTrades.at(-1)?.trade.time ?? end)
+      setProcessedAt(
+        Object.fromEntries(
+          feeds.map((feed) => [
+            feed,
+            Math.max(
+              end,
+              ...this.bufferedTrades
+                .filter(({ symbol }) => SYMBOLS[symbol].feed === feed)
+                .map(({ trade }) => trade.time)
+            )
+          ])
+        )
+      )
       this.finishSimulation([...events, ...live.events], live.account)
     } catch (error) {
       console.error(error)
       this.isSimulating = false
       this.isSimulationQueued = false
-      this.updateRun({ status: 'failed', isVisible: true, events: kept })
+      this.updateRun({
+        status: 'failed',
+        isVisible: true,
+        events: kept,
+        // Only worth offering while another feed is left to trade on.
+        blockedSymbols:
+          failedFeed && feeds.length > 1
+            ? this.getExposedSymbols(account, failedFeed)
+            : []
+      })
       this.retryTimer = setTimeout(
         () => this.prepareSimulation(),
         SIMULATION_RETRY_MS
@@ -473,7 +574,10 @@ export default class TradingService implements ITradingService {
         currency,
         before: before[currency],
         after: account.balances[currency]
-      }))
+      })),
+      blockedSymbols: FEEDS.filter((feed) => this.isFeedPaused(feed)).flatMap(
+        (feed) => this.getExposedSymbols(account, feed)
+      )
     })
   }
 
@@ -483,36 +587,116 @@ export default class TradingService implements ITradingService {
     if (run) setRun({ ...run, ...changes })
   }
 
-  private getSimulationStart(
-    account: TradingAccount,
-    lastProcessedAt: number
-  ): number {
-    return Math.max(
-      lastProcessedAt,
-      Math.min(
-        ...account.openOrders.map((order) => order.createdAt),
-        ...Object.values(account.positions).map(
-          (position) => position.updatedAt
+  // Where the missed time of each symbol with something open begins.
+  private getSimulationStarts(): Partial<Record<SymbolId, number>> {
+    const { account, processedAt } = tradingStore.getState()
+    const starts: Partial<Record<SymbolId, number>> = {}
+
+    for (const feed of FEEDS) {
+      if (this.isFeedPaused(feed)) continue
+
+      for (const symbol of this.getExposedSymbols(account, feed)) {
+        starts[symbol] = Math.max(
+          processedAt[feed],
+          Math.min(
+            account.positions[symbol]?.updatedAt ?? Infinity,
+            ...account.openOrders
+              .filter((order) => order.symbol === symbol)
+              .map((order) => order.createdAt)
+          )
         )
+      }
+    }
+
+    return starts
+  }
+
+  private getExposedSymbols(
+    account: TradingAccount,
+    feed: MarketFeed
+  ): SymbolId[] {
+    return Object.values(SYMBOLS)
+      .filter(
+        (config) => config.feed === feed && isSymbolExposed(account, config.id)
       )
+      .map(({ id }) => id)
+  }
+
+  private isFeedExposed(account: TradingAccount, feed: MarketFeed): boolean {
+    return this.getExposedSymbols(account, feed).length > 0
+  }
+
+  // With nothing left open on it there's nothing to replay, so the pause ends.
+  private isFeedPaused(feed: MarketFeed): boolean {
+    const { pausedFeeds, setPausedFeeds } = simulationStore.getState()
+
+    if (!pausedFeeds.includes(feed)) return false
+    if (this.isFeedExposed(tradingStore.getState().account, feed)) return true
+
+    setPausedFeeds(pausedFeeds.filter((paused) => paused !== feed))
+
+    return false
+  }
+
+  private scheduleResume(): void {
+    if (this.resumeTimer) clearTimeout(this.resumeTimer)
+
+    this.resumeTimer = setTimeout(
+      () => void this.resumePausedFeeds(),
+      SIMULATION_RETRY_MS
     )
+  }
+
+  // Asks for a single candle first, so trading on the other feed isn't interrupted
+  // by a replay that would fail again.
+  private async resumePausedFeeds(): Promise<void> {
+    const { account } = tradingStore.getState()
+
+    for (const feed of FEEDS.filter((name) => this.isFeedPaused(name))) {
+      const [symbol] = this.getExposedSymbols(account, feed)
+
+      try {
+        await this.marketService.getHistoryCandles(symbol, '1m', { limit: 1 })
+      } catch {
+        continue
+      }
+
+      const { pausedFeeds, setPausedFeeds } = simulationStore.getState()
+
+      this.saveProcessedTimes()
+      setPausedFeeds(pausedFeeds.filter((paused) => paused !== feed))
+      this.hasUnreplayedGap = true
+      this.prepareSimulation()
+    }
+
+    if (simulationStore.getState().pausedFeeds.length > 0) this.scheduleResume()
   }
 
   // Held back until a gap is replayed, so a reload during or after a failed
   // catch-up still replays it. Only needed while orders can fill or positions can
   // be liquidated, and throttled because every write serializes the whole account
   // to localStorage.
-  private recordProcessedTime(time: number): void {
+  private recordProcessedTime(feed: MarketFeed, time: number): void {
     if (this.hasUnreplayedGap) return
 
-    const { account, lastProcessedAt, setLastProcessedAt } =
-      tradingStore.getState()
+    const { account, processedAt } = tradingStore.getState()
 
-    if (!hasExposure(account)) return
+    if (!this.isFeedExposed(account, feed)) return
 
-    if (time - lastProcessedAt < PROCESSED_SAVE_INTERVAL_MS) return
+    this.unsavedTimes[feed] = time
 
-    setLastProcessedAt(time)
+    if (time - processedAt[feed] >= PROCESSED_SAVE_INTERVAL_MS) {
+      this.saveProcessedTimes()
+    }
+  }
+
+  // Also called when a gap begins, so a feed that never dropped isn't replayed over
+  // time it already handled live.
+  private saveProcessedTimes(): void {
+    if (Object.keys(this.unsavedTimes).length === 0) return
+
+    tradingStore.getState().setProcessedAt(this.unsavedTimes)
+    this.unsavedTimes = {}
   }
 
   private checkLiquidation(symbol: SymbolId, markPrice: number): void {

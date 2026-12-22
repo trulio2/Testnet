@@ -22,6 +22,7 @@ import useLocale from '../locale/useLocale'
 
 const APP_TITLE = 'Testnet'
 const PAGE_TITLE_KEYS: Record<string, string> = {
+  '/backtest': 'nav.backtest',
   '/wallet': 'nav.wallet',
   '/changelog': 'nav.changelog'
 }

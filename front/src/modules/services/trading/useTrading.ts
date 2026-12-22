@@ -41,6 +41,7 @@ const tradingActions = {
   resetAccount: () => tradingService.resetAccount(),
   dismissLiquidationNotices: () => tradingService.dismissLiquidationNotices(),
   retrySimulation: () => tradingService.retrySimulation(),
+  continueWithoutBlocked: () => tradingService.continueWithoutBlocked(),
   dismissSimulation: () => tradingService.dismissSimulation(),
   setTradeMode: (symbol: SymbolId, mode: TradeMarket) =>
     tradingService.setTradeMode(symbol, mode),
@@ -94,6 +95,10 @@ export function usePosition(symbol: SymbolId) {
 
 export function useSimulation() {
   return tradingService.getSimulation()
+}
+
+export function useIsPaused(symbol: SymbolId) {
+  return tradingService.isPaused(symbol)
 }
 
 export function useTradeMode(symbol: SymbolId) {

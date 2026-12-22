@@ -3,6 +3,7 @@ import type {
   IMarketService,
   MarketEventListener,
   Order,
+  OrderBook,
   SymbolId,
   Trade
 } from '@/types'
@@ -50,12 +51,13 @@ const trade = (time: number, price = 100): Trade => ({
 function setup(points: Partial<Record<SymbolId, PricePoint[]>> = {}) {
   const listeners: MarketEventListener[] = []
   const history = createHistory(points)
+  let book: OrderBook | undefined
   const getHistoryCandles = vi.fn(history.getHistoryCandles)
   const getHistoryTrades = vi.fn(history.getHistoryTrades)
   const market = {
     getSymbols: () => Object.values(SYMBOLS),
     getMarketTime: () => Date.now(),
-    getLatestBook: () => undefined,
+    getLatestBook: () => book,
     isLive: () => true,
     getHistoryCandles,
     getHistoryTrades,
@@ -80,6 +82,9 @@ function setup(points: Partial<Record<SymbolId, PricePoint[]>> = {}) {
     getHistoryTrades,
     open,
     sendTrade,
+    setBook(value: OrderBook) {
+      book = value
+    },
     // The stream opening, then the first trade that starts the simulation.
     async reconnect(time = 30 * MINUTE) {
       open()
@@ -99,9 +104,9 @@ function setup(points: Partial<Record<SymbolId, PricePoint[]>> = {}) {
 function seed(orders: Order[], lastProcessedAt = 0) {
   tradingStore.setState({
     account: { ...createAccount(), openOrders: orders },
-    lastProcessedAt
+    processedAt: { spot: lastProcessedAt, futures: lastProcessedAt }
   })
-  simulationStore.setState({ run: null })
+  simulationStore.setState({ run: null, pausedFeeds: [] })
 }
 
 const run = () => simulationStore.getState().run
@@ -221,7 +226,7 @@ describe('simulation', () => {
       expect(account().openOrders).toHaveLength(0)
       expect(account().fills[0].time).toBe(30 * MINUTE + 100)
       expect(run()?.events).toHaveLength(1)
-      expect(tradingStore.getState().lastProcessedAt).toBe(30 * MINUTE + 100)
+      expect(tradingStore.getState().processedAt.spot).toBe(30 * MINUTE + 100)
     })
 
     it('does not liquidate from the live book', async () => {
@@ -282,7 +287,7 @@ describe('simulation', () => {
       await context.reconnect()
 
       expect(account().openOrders).toHaveLength(1)
-      expect(tradingStore.getState().lastProcessedAt).toBe(20 * MINUTE)
+      expect(tradingStore.getState().processedAt.spot).toBe(20 * MINUTE)
 
       release()
       await flush()
@@ -312,7 +317,7 @@ describe('simulation', () => {
 
       expect(context.getHistoryCandles.mock.calls.length).toBeGreaterThan(calls)
       expect(run()?.status).toBe('done')
-      expect(tradingStore.getState().lastProcessedAt).toBe(40 * MINUTE)
+      expect(tradingStore.getState().processedAt.spot).toBe(40 * MINUTE)
     })
   })
 
@@ -386,7 +391,7 @@ describe('simulation', () => {
           ...createAccount(),
           openOrders: [order(1, 10 * MINUTE)]
         },
-        lastProcessedAt: 20 * MINUTE
+        processedAt: { spot: 20 * MINUTE, futures: 20 * MINUTE }
       })
       context.getHistoryTrades.mockRejectedValueOnce(new Error('offline'))
       await context.reconnect()
@@ -491,6 +496,290 @@ describe('simulation', () => {
   })
 })
 
+describe('one connection down', () => {
+  const stockOrder = (id: number, createdAt = 10 * MINUTE): Order => ({
+    ...order(id, createdAt),
+    symbol: 'NVDAUSD'
+  })
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    seed([])
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  const account = () => tradingStore.getState().account
+
+  it.each([
+    ['futures', 'NVDAUSD', 'BTCUSD'],
+    ['spot', 'BTCUSD', 'NVDAUSD']
+  ] as const)(
+    'replays what %s missed while the other kept going',
+    async (_, down, up) => {
+      const { open, reconnect, sendTrade } = setup({
+        [down]: [
+          [30 * MINUTE, 90],
+          [31 * MINUTE, 100]
+        ]
+      })
+
+      seed(
+        [
+          { ...order(1, 10 * MINUTE), symbol: down },
+          { ...order(2, 10 * MINUTE, 50), symbol: up }
+        ],
+        20 * MINUTE
+      )
+      await reconnect(21 * MINUTE)
+
+      for (let minute = 22; minute < 40; minute++) {
+        sendTrade(trade(minute * MINUTE), up)
+      }
+
+      open()
+      sendTrade(trade(40 * MINUTE), down)
+      await flush()
+
+      expect(account().openOrders.map(({ id }) => id)).toEqual([2])
+      expect(account().fills[0]).toMatchObject({
+        symbol: down,
+        price: 95,
+        time: 30 * MINUTE
+      })
+    }
+  )
+
+  it('replays both when both were down', async () => {
+    const { reconnect } = setup({
+      BTCUSD: [[25 * MINUTE, 90]],
+      NVDAUSD: [[23 * MINUTE, 90]]
+    })
+
+    seed([order(1, 10 * MINUTE), stockOrder(2)], 20 * MINUTE)
+    await reconnect()
+
+    expect(run()?.events.map(({ symbol }) => symbol)).toEqual([
+      'NVDAUSD',
+      'BTCUSD'
+    ])
+    expect(tradingStore.getState().processedAt).toEqual({
+      spot: 30 * MINUTE,
+      futures: 30 * MINUTE
+    })
+  })
+
+  it('does not replay the time the other one handled live', async () => {
+    const { getHistoryTrades, open, reconnect, sendTrade } = setup({
+      BTCUSD: [[21 * MINUTE + 2_000, 90]]
+    })
+
+    seed([order(1, 10 * MINUTE), stockOrder(2)], 20 * MINUTE)
+    await reconnect(21 * MINUTE)
+    // Too soon after the last save to be saved by itself.
+    sendTrade(trade(21 * MINUTE + 3_000))
+    open()
+    sendTrade(trade(40 * MINUTE), 'NVDAUSD')
+    await flush()
+
+    expect(getHistoryTrades).not.toHaveBeenCalled()
+    expect(account().openOrders).toHaveLength(2)
+  })
+
+  it('liquidates a position that was breached while its feed was down', async () => {
+    const { open, reconnect, sendTrade } = setup({
+      NVDAUSD: [
+        [30 * MINUTE, 90],
+        [30 * MINUTE + 1_000, 70],
+        [31 * MINUTE, 100]
+      ]
+    })
+
+    tradingStore.setState({
+      account: {
+        ...createAccount(),
+        balances: { USD: 20, BRL: 0 },
+        openOrders: [order(1, 10 * MINUTE, 50)],
+        positions: {
+          NVDAUSD: {
+            symbol: 'NVDAUSD',
+            qty: 1,
+            avgEntry: 100,
+            updatedAt: 10 * MINUTE
+          }
+        }
+      },
+      processedAt: { spot: 20 * MINUTE, futures: 20 * MINUTE }
+    })
+    await reconnect(21 * MINUTE)
+    sendTrade(trade(39 * MINUTE))
+    open()
+    sendTrade(trade(40 * MINUTE), 'NVDAUSD')
+    await flush()
+
+    expect(account().positions.NVDAUSD).toBeUndefined()
+    expect(account().liquidationNotices[0].time).toBe(30 * MINUTE + 1_000)
+  })
+
+  describe('when only one can be loaded', () => {
+    // Futures requests fail until allowed again.
+    const block = (context: ReturnType<typeof setup>) => {
+      let isBlocked = true
+
+      context.getHistoryCandles.mockImplementation(
+        async (symbol, interval, options) => {
+          if (isBlocked && SYMBOLS[symbol].feed === 'futures') {
+            throw new Error('blocked')
+          }
+
+          return context.history.getHistoryCandles(symbol, interval, options)
+        }
+      )
+
+      return () => {
+        isBlocked = false
+      }
+    }
+
+    const points: Parameters<typeof setup>[0] = {
+      BTCUSD: [[22 * MINUTE, 90]],
+      NVDAUSD: [[23 * MINUTE, 90]]
+    }
+
+    it('fails as a whole first, and says what it could go on without', async () => {
+      const context = setup(points)
+
+      block(context)
+      seed([order(1, 10 * MINUTE), stockOrder(2)], 20 * MINUTE)
+      await context.reconnect()
+
+      expect(run()).toMatchObject({
+        status: 'failed',
+        blockedSymbols: ['NVDAUSD']
+      })
+      expect(account().openOrders).toHaveLength(2)
+    })
+
+    it('goes on without it when asked, and keeps its orders waiting', async () => {
+      const context = setup(points)
+
+      block(context)
+      seed([order(1, 10 * MINUTE), stockOrder(2)], 20 * MINUTE)
+      await context.reconnect()
+      context.service.continueWithoutBlocked()
+      context.sendTrade(trade(31 * MINUTE, 90), 'NVDAUSD')
+      context.sendTrade(trade(31 * MINUTE + 1))
+      await flush()
+
+      expect(run()).toMatchObject({
+        status: 'done',
+        blockedSymbols: ['NVDAUSD']
+      })
+      expect(account().openOrders.map(({ id }) => id)).toEqual([2])
+      expect(tradingStore.getState().processedAt).toEqual({
+        spot: 31 * MINUTE + 1,
+        futures: 20 * MINUTE
+      })
+
+      const place = (symbol: SymbolId) =>
+        context.service.placeOrder({
+          symbol,
+          side: 'buy',
+          type: 'limit',
+          qty: 1,
+          price: 50
+        })
+
+      context.setBook({
+        bids: [{ price: 100, qty: 1 }],
+        asks: [{ price: 101, qty: 1 }]
+      })
+      expect(place('BTCUSD').ok).toBe(true)
+      expect(place('NVDAUSD')).toEqual({
+        ok: false,
+        reason: 'marketUnavailable'
+      })
+    })
+
+    it('catches up by itself once it can be loaded', async () => {
+      const context = setup(points)
+      const allow = block(context)
+
+      seed([order(1, 10 * MINUTE), stockOrder(2)], 20 * MINUTE)
+      await context.reconnect()
+      context.service.continueWithoutBlocked()
+      context.sendTrade(trade(31 * MINUTE))
+      await flush()
+
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(run()?.status).toBe('done')
+      expect(account().openOrders).toHaveLength(1)
+
+      allow()
+      await vi.advanceTimersByTimeAsync(30_000)
+      context.sendTrade(trade(33 * MINUTE))
+      await flush()
+
+      expect(account().openOrders).toHaveLength(0)
+      expect(account().fills[0]).toMatchObject({
+        symbol: 'NVDAUSD',
+        time: 23 * MINUTE
+      })
+      expect(simulationStore.getState().pausedFeeds).toEqual([])
+      expect(run()?.blockedSymbols).toEqual([])
+    })
+
+    it('trades normally again once nothing is open on it', async () => {
+      const context = setup(points)
+
+      block(context)
+      seed([stockOrder(2)], 20 * MINUTE)
+      await context.reconnect()
+      context.service.continueWithoutBlocked()
+
+      expect(run()).toBeNull()
+
+      context.service.cancelOrder(2)
+      context.setBook({
+        bids: [{ price: 100, qty: 1 }],
+        asks: [{ price: 101, qty: 1 }]
+      })
+
+      expect(
+        context.service.placeOrder({
+          symbol: 'NVDAUSD',
+          side: 'buy',
+          type: 'limit',
+          qty: 1,
+          price: 50
+        }).ok
+      ).toBe(true)
+
+      context.sendTrade(trade(35 * MINUTE, 40), 'NVDAUSD')
+
+      expect(account().openOrders).toHaveLength(0)
+    })
+  })
+})
+
+describe('accounts saved with one time for every feed', () => {
+  it('uses it for each of them', async () => {
+    const { migrate } = tradingStore.persist.getOptions()
+    const saved = createAccount()
+
+    expect(
+      await migrate?.({ account: saved, lastProcessedAt: 20 * MINUTE }, 6)
+    ).toEqual({
+      account: saved,
+      processedAt: { spot: 20 * MINUTE, futures: 20 * MINUTE }
+    })
+  })
+})
+
 describe('saved processing time', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -503,7 +792,7 @@ describe('saved processing time', () => {
     vi.restoreAllMocks()
   })
 
-  const lastProcessedAt = () => tradingStore.getState().lastProcessedAt
+  const processedAt = () => tradingStore.getState().processedAt.spot
 
   it('does not move before the first simulation has run', () => {
     const { sendTrade } = setup()
@@ -511,7 +800,7 @@ describe('saved processing time', () => {
     seed([order(1, 10 * MINUTE, 50)], 20 * MINUTE)
     sendTrade(trade(30 * MINUTE))
 
-    expect(lastProcessedAt()).toBe(20 * MINUTE)
+    expect(processedAt()).toBe(20 * MINUTE)
   })
 
   it('moves with trades after the simulation, at most every 5 seconds', async () => {
@@ -520,13 +809,13 @@ describe('saved processing time', () => {
     seed([order(1, 10 * MINUTE, 50)], 20 * MINUTE)
     await reconnect()
 
-    expect(lastProcessedAt()).toBe(30 * MINUTE)
+    expect(processedAt()).toBe(30 * MINUTE)
 
     sendTrade(trade(30 * MINUTE + 4_000))
-    expect(lastProcessedAt()).toBe(30 * MINUTE)
+    expect(processedAt()).toBe(30 * MINUTE)
 
     sendTrade(trade(30 * MINUTE + 5_000))
-    expect(lastProcessedAt()).toBe(30 * MINUTE + 5_000)
+    expect(processedAt()).toBe(30 * MINUTE + 5_000)
   })
 
   it('stays put without open orders', async () => {
@@ -536,7 +825,7 @@ describe('saved processing time', () => {
     await flush()
     sendTrade(trade(30 * MINUTE))
 
-    expect(lastProcessedAt()).toBe(0)
+    expect(processedAt()).toBe(0)
   })
 
   it('stays put while a failed simulation is waiting to retry', async () => {
@@ -548,7 +837,7 @@ describe('saved processing time', () => {
     await reconnect()
     sendTrade(trade(31 * MINUTE))
 
-    expect(lastProcessedAt()).toBe(20 * MINUTE)
+    expect(processedAt()).toBe(20 * MINUTE)
   })
 
   it('stops again after a reconnect until the new gap is replayed', async () => {
@@ -561,7 +850,7 @@ describe('saved processing time', () => {
     await reconnect(40 * MINUTE)
     sendTrade(trade(50 * MINUTE))
 
-    expect(lastProcessedAt()).toBe(30 * MINUTE)
+    expect(processedAt()).toBe(30 * MINUTE)
   })
 })
 
@@ -587,7 +876,7 @@ describe('liquidation', () => {
           BTCUSD: { symbol: 'BTCUSD', qty: 1, avgEntry: 100, updatedAt }
         }
       },
-      lastProcessedAt
+      processedAt: { spot: lastProcessedAt, futures: lastProcessedAt }
     })
 
   const account = () => tradingStore.getState().account
@@ -651,7 +940,7 @@ describe('liquidation', () => {
     seedPosition(10 * MINUTE, 20 * MINUTE)
     await reconnect()
 
-    expect(tradingStore.getState().lastProcessedAt).toBe(30 * MINUTE)
+    expect(tradingStore.getState().processedAt.spot).toBe(30 * MINUTE)
   })
 })
 

@@ -11,15 +11,68 @@ export const pt: ITranslations = {
       resetConfirm:
         'Redefinir a conta? Os saldos voltam aos valores iniciais, e posições, saldos spot, ordens abertas, execuções e histórico de fundos serão apagados.'
     },
+    backtest: {
+      title: 'Backtest',
+      description:
+        'Carregue preços passados de um símbolo e período para testar estratégias.'
+    },
     changelog: {}
   },
   nav: {
     home: 'Início',
+    backtest: 'Backtest',
     wallet: 'Carteira',
     changelog: 'Changelog'
   },
 
   components: {
+    history: {
+      title: 'Dados de preço',
+      result: 'Preços carregados',
+      symbol: 'Símbolo',
+      timeframe: 'Tamanho do candle',
+      from: 'De',
+      to: 'Até',
+      period: 'Últimos anos',
+      years: '{count}A',
+      source: 'Fonte',
+      sources: { binance: 'Binance', twelveData: 'Twelve Data' },
+      sourceNotes: {
+        binance:
+          'O mesmo contrato que você negocia aqui. É negociado todos os dias, e só desde que foi listado, há cerca de um ano ou menos.',
+        twelveData:
+          'O mercado real, com preços muito mais antigos. As ações são negociadas só em dias úteis, no horário do mercado dos EUA, e ajustadas por desdobramentos.'
+      },
+      key: 'Chave de API do Twelve Data',
+      saveKey: 'Salvar',
+      keyNote:
+        'Fica neste navegador e é enviada somente ao Twelve Data. Use a sua própria chave: o plano gratuito é para uso pessoal.',
+      getKey: 'Obter uma chave gratuita',
+      keySaved: 'Chave de API salva neste navegador.',
+      removeKey: 'Remover',
+      load: 'Carregar preços',
+      cancel: 'Cancelar',
+      empty: 'Escolha um símbolo e um período e carregue os preços.',
+      loading: 'Carregando preços…',
+      waiting:
+        'O Twelve Data limita as requisições por minuto. O carregamento continua sozinho em menos de um minuto.',
+      loaded: '{count} candles de {source}, de {from} a {to}',
+      startsLate: 'Não há preços anteriores: estes começam em {date}.',
+      errors: {
+        invalidRange:
+          'Escolha uma data inicial anterior à final e que não esteja no futuro.',
+        missingKey: 'Adicione primeiro a sua chave de API do Twelve Data.',
+        invalidKey: 'O Twelve Data não aceitou esta chave de API.',
+        planLimit: 'O seu plano do Twelve Data não inclui este símbolo.',
+        dailyLimit:
+          'Você usou todas as suas requisições do Twelve Data de hoje. Elas são renovadas à meia-noite UTC.',
+        tooMany:
+          'São mais de 100.000 candles. Escolha um período menor ou um candle maior.',
+        noData: 'Não há preços para este período.',
+        unavailable:
+          'Não foi possível carregar os preços. Verifique sua conexão e tente novamente.'
+      }
+    },
     ticker: {
       symbols: 'Símbolos',
       change: 'Variação 24h',
@@ -53,6 +106,8 @@ export const pt: ITranslations = {
       size: 'Quantidade ({unit})',
       price: 'Preço ({unit})',
       marketNote: 'Executa agora ao melhor preço disponível.',
+      paused:
+        'Pausado até que o período em que você esteve fora possa ser verificado. Uma nova tentativa é feita a cada 30 segundos.',
       mode: 'Modo',
       spot: 'Spot',
       canSpend: 'Pode gastar ({asset})',
@@ -220,6 +275,10 @@ export const pt: ITranslations = {
       failed:
         'Não foi possível carregar os dados de mercado. As negociações continuam pausadas e uma nova tentativa será feita em breve.',
       retry: 'Tentar novamente',
+      blocked:
+        'Você pode continuar negociando {available}. As ordens e posições abertas em {waiting} ficam em espera e serão verificadas quando os dados puderem ser carregados.',
+      continueWithout: 'Continuar assim',
+      notChecked: 'Ainda não verificado: {waiting}.',
       nothingHappened: 'Nenhuma ordem foi executada e nada foi liquidado.',
       fill: '{market}: {side} de {qty} {base} em {symbol} executada a {price} {quote}.',
       cancelled: 'Ordens abertas canceladas: {count}.',

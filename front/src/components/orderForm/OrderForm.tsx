@@ -3,6 +3,7 @@ import {
   useAccountSummary,
   useConnectionStatus,
   useFeeRates,
+  useIsPaused,
   useLeverage,
   useLocale,
   useMarkPrice,
@@ -44,7 +45,8 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
   const qty = parseDecimal(draft.qty)
   const referencePrice = isLimit ? parseDecimal(draft.price) : markPrice
   const orderValue = referencePrice === undefined ? NaN : qty * referencePrice
-  const isLive = status === 'live'
+  const isPaused = useIsPaused(symbol)
+  const isLive = status === 'live' && !isPaused
   const isSpot = tradeMode === 'spot'
   const buyingPower = Math.max(availableMargin, 0) * leverage
 
@@ -259,6 +261,12 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
             {t(`components.orderForm.${isSpot ? 'sellSpot' : 'sell'}`)}
           </button>
         </div>
+
+        {isPaused && (
+          <p className="order-market-note" role="status">
+            {t('components.orderForm.paused')}
+          </p>
+        )}
 
         {feedback && (
           <p

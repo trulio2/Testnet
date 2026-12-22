@@ -1,3 +1,5 @@
+import type { HistoryFailure, HistorySource } from './history.types'
+
 export type Locale = 'en' | 'pt'
 
 interface IPages {
@@ -8,16 +10,48 @@ interface IPages {
     reset: string
     resetConfirm: string
   }
+  backtest: {
+    title: string
+    description: string
+  }
   changelog: {}
 }
 
 interface INav {
   home: string
+  backtest: string
   wallet: string
   changelog: string
 }
 
 interface IComponents {
+  history: {
+    title: string
+    result: string
+    symbol: string
+    timeframe: string
+    from: string
+    to: string
+    period: string
+    years: string
+    source: string
+    sources: Record<HistorySource, string>
+    sourceNotes: Record<HistorySource, string>
+    key: string
+    saveKey: string
+    keyNote: string
+    getKey: string
+    keySaved: string
+    removeKey: string
+    load: string
+    cancel: string
+    empty: string
+    loading: string
+    waiting: string
+    loaded: string
+    startsLate: string
+    errors: Record<HistoryFailure, string>
+  }
   ticker: {
     symbols: string
     change: string
@@ -51,6 +85,7 @@ interface IComponents {
     size: string
     price: string
     marketNote: string
+    paused: string
     mode: string
     spot: string
     canSpend: string
@@ -192,6 +227,9 @@ interface IComponents {
     checkedUpTo: string
     failed: string
     retry: string
+    blocked: string
+    continueWithout: string
+    notChecked: string
     nothingHappened: string
     fill: string
     cancelled: string

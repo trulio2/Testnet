@@ -1,15 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  ColorType,
-  createChart,
-  CrosshairMode,
-  type HistogramData,
-  type IChartApi,
-  type ISeriesApi,
-  LineStyle,
-  type LogicalRange,
-  type UTCTimestamp
-} from 'lightweight-charts'
+import { LineStyle, type LogicalRange } from 'lightweight-charts'
 import {
   useCandles,
   useIndicatorComputations,
@@ -21,22 +11,22 @@ import {
   useSymbol,
   useSymbolOrders
 } from '@/modules/services'
-import type { Candle, SymbolId } from '@/types'
+import type { SymbolId } from '@/types'
 import IndicatorLegend from '../indicators/IndicatorLegend'
 import IndicatorMenu from '../indicators/IndicatorMenu'
+import {
+  type CandleChart,
+  createCandleChart,
+  readToken,
+  setChartData,
+  toCandleData,
+  toVolumeData
+} from './candleChart'
 import { IndicatorLayers } from './IndicatorLayers'
 
-const DEFAULT_BAR_SPACING = 8
-const RIGHT_OFFSET_CANDLES = 6
 const LOAD_OLDER_MARGIN_CANDLES = 40
-const VOLUME_ALPHA = '66'
 
-interface ChartView {
-  chart: IChartApi
-  candles: ISeriesApi<'Candlestick'>
-  volume: ISeriesApi<'Histogram'>
-  upColor: string
-  downColor: string
+interface ChartView extends CandleChart {
   entryColor: string
   layers: IndicatorLayers
 }
@@ -47,31 +37,6 @@ interface HoveredCandle {
   low: number
   close: number
   volume: number
-}
-
-function readToken(name: string) {
-  return getComputedStyle(document.documentElement)
-    .getPropertyValue(name)
-    .trim()
-}
-
-function toCandleData(candle: Candle) {
-  return { ...candle, time: candle.time as UTCTimestamp }
-}
-
-function toVolumeData(candle: Candle, view: ChartView): HistogramData {
-  const color = candle.close >= candle.open ? view.upColor : view.downColor
-
-  return {
-    time: candle.time as UTCTimestamp,
-    value: candle.volume,
-    color: `${color}${VOLUME_ALPHA}`
-  }
-}
-
-function setChartData(view: ChartView, data: Candle[]) {
-  view.candles.setData(data.map(toCandleData))
-  view.volume.setData(data.map((candle) => toVolumeData(candle, view)))
 }
 
 export default function PriceChart({ symbol }: { symbol: SymbolId }) {
@@ -94,52 +59,8 @@ export default function PriceChart({ symbol }: { symbol: SymbolId }) {
   useEffect(() => {
     if (!containerRef.current) return
 
-    const border = readToken('--dash-border')
-    const upColor = readToken('--dash-green')
-    const downColor = readToken('--dash-red')
-    const chart = createChart(containerRef.current, {
-      autoSize: true,
-      layout: {
-        background: { type: ColorType.Solid, color: readToken('--dash-panel') },
-        textColor: readToken('--dash-muted'),
-        fontFamily: readToken('--mono'),
-        fontSize: 11,
-        attributionLogo: true
-      },
-      grid: {
-        vertLines: { color: border },
-        horzLines: { color: border }
-      },
-      crosshair: { mode: CrosshairMode.Normal },
-      handleScroll: { vertTouchDrag: false },
-      rightPriceScale: { borderColor: border },
-      timeScale: {
-        borderColor: border,
-        timeVisible: true,
-        barSpacing: DEFAULT_BAR_SPACING,
-        rightOffset: RIGHT_OFFSET_CANDLES
-      }
-    })
-    const candles = chart.addCandlestickSeries({
-      upColor,
-      downColor,
-      wickUpColor: upColor,
-      wickDownColor: downColor,
-      borderVisible: false
-    })
-    const volume = chart.addHistogramSeries({
-      priceScaleId: '',
-      priceFormat: { type: 'volume' },
-      lastValueVisible: false,
-      priceLineVisible: false
-    })
-
-    candles.priceScale().applyOptions({
-      scaleMargins: { top: 0.08, bottom: 0.22 }
-    })
-    volume.priceScale().applyOptions({
-      scaleMargins: { top: 0.82, bottom: 0 }
-    })
+    const base = createCandleChart(containerRef.current)
+    const { candles, chart, volume } = base
 
     chart.subscribeCrosshairMove((param) => {
       const candle = param.seriesData.get(candles)
@@ -160,11 +81,7 @@ export default function PriceChart({ symbol }: { symbol: SymbolId }) {
     })
 
     viewRef.current = {
-      chart,
-      candles,
-      volume,
-      upColor,
-      downColor,
+      ...base,
       entryColor: readToken('--dash-cyan'),
       layers: new IndicatorLayers(
         chart,

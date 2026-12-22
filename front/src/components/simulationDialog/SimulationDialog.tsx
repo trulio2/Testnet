@@ -4,10 +4,11 @@ import {
   useMoneyFormat,
   useSimulation,
   useSymbol,
+  useSymbols,
   useTradingActions,
   useWallet
 } from '@/modules/services'
-import type { SimulationEvent, SimulationRun } from '@/types'
+import type { SimulationEvent, SimulationRun, SymbolConfig } from '@/types'
 
 function EventRow({ event }: { event: SimulationEvent }) {
   const { t } = useLocale()
@@ -53,11 +54,19 @@ function EventRow({ event }: { event: SimulationEvent }) {
   )
 }
 
+function getLabels(symbols: SymbolConfig[]) {
+  return symbols.map(({ label }) => label).join(', ')
+}
+
 function SimulationWindow({ run }: { run: SimulationRun }) {
   const { t } = useLocale()
   const { formatDateTime } = useWallet()
   const { formatMoney, formatSignedMoney } = useMoneyFormat()
-  const { dismissSimulation, retrySimulation } = useTradingActions()
+  const { continueWithoutBlocked, dismissSimulation, retrySimulation } =
+    useTradingActions()
+  const { symbols } = useSymbols()
+  const blocked = symbols.filter(({ id }) => run.blockedSymbols.includes(id))
+  const blockedFeeds = new Set(blocked.map(({ feed }) => feed))
   const dialogRef = useRef<HTMLDialogElement>(null)
   const logRef = useRef<HTMLOListElement>(null)
   const isDone = run.status === 'done'
@@ -111,6 +120,21 @@ function SimulationWindow({ run }: { run: SimulationRun }) {
           </button>
         </div>
       )}
+      {run.status === 'failed' && run.blockedSymbols.length > 0 && (
+        <div className="simulation-status">
+          <p>
+            {t('components.simulation.blocked', {
+              available: getLabels(
+                symbols.filter(({ feed }) => !blockedFeeds.has(feed))
+              ),
+              waiting: getLabels(blocked)
+            })}
+          </p>
+          <button type="button" onClick={continueWithoutBlocked}>
+            {t('components.simulation.continueWithout')}
+          </button>
+        </div>
+      )}
       {eventCount > 0 ? (
         <ol ref={logRef} className="simulation-log">
           {run.events.map((event) => (
@@ -119,6 +143,13 @@ function SimulationWindow({ run }: { run: SimulationRun }) {
         </ol>
       ) : (
         isDone && <p>{t('components.simulation.nothingHappened')}</p>
+      )}
+      {isDone && blocked.length > 0 && (
+        <p>
+          {t('components.simulation.notChecked', {
+            waiting: getLabels(blocked)
+          })}
+        </p>
       )}
       {isDone && run.balances.length > 0 && (
         <dl className="simulation-balances">

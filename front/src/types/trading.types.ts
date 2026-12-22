@@ -1,4 +1,10 @@
-import type { Currency, OrderBook, SymbolId, TradeSide } from './market.types'
+import type {
+  Currency,
+  MarketFeed,
+  OrderBook,
+  SymbolId,
+  TradeSide
+} from './market.types'
 
 export type OrderType = 'market' | 'limit'
 
@@ -244,12 +250,17 @@ export interface SimulationRun {
   checkedUpTo: number
   events: SimulationEvent[]
   balances: SimulationBalance[]
+  // Symbols whose missed time couldn't be loaded. On a failed run they're only set if
+  // trading can go on without them, and on a finished one they still wait.
+  blockedSymbols: SymbolId[]
 }
 
 export interface ITradingService {
   start(): void
   getSimulation(): SimulationRun | null
   retrySimulation(): void
+  continueWithoutBlocked(): void
+  isPaused(symbol: SymbolId): boolean
   dismissSimulation(): void
   getAccountSummary(currency: Currency): AccountSummary
   getLedger(): LedgerEntry[]
@@ -280,12 +291,16 @@ export interface ITradingService {
   resetAccount(): void
 }
 
+// How far each feed's market has been applied to the account. One can drop while
+// the other keeps going, so each has its own time.
+export type ProcessedTimes = Record<MarketFeed, number>
+
 export interface TradingState {
   account: TradingAccount
   drafts: Partial<Record<SymbolId, OrderDraft>>
-  lastProcessedAt: number
+  processedAt: ProcessedTimes
   setAccount(account: TradingAccount): void
-  setLastProcessedAt(time: number): void
+  setProcessedAt(times: Partial<ProcessedTimes>): void
   setDraft(symbol: SymbolId, draft: OrderDraft): void
 }
 

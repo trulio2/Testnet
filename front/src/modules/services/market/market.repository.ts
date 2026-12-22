@@ -209,6 +209,10 @@ export default class MarketRepository implements IMarketRepository {
       })
 
     const handleMessage = (event: MessageEvent<string>) => {
+      // One socket can start before the others. Its messages would pass for a live
+      // feed before anyone knows there's a gap to replay.
+      if (openCount < sockets.length) return
+
       const { stream, data } = JSON.parse(event.data) as {
         stream: string
         data: unknown

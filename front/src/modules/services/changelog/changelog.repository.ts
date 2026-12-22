@@ -4,6 +4,28 @@ export default class ChangelogRepository implements IChangelogRepository {
   public getEntries(): ChangelogEntry[] {
     return [
       {
+        version: '0.8.0',
+        items: [
+          {
+            type: 'added',
+            text: 'Backtest page, first step: load past prices for any symbol and period. Stocks and gold can also use Twelve Data, with your own API key, for prices from before they were listed on Binance.'
+          }
+        ]
+      },
+      {
+        version: '0.7.1',
+        items: [
+          {
+            type: 'fixed',
+            text: 'When only one market data connection drops, orders and liquidations it missed are now replayed when it comes back, even if the other one kept going.'
+          },
+          {
+            type: 'changed',
+            text: 'If one of the two connections cannot be loaded when you come back, you can keep trading on the other one while it waits.'
+          }
+        ]
+      },
+      {
         version: '0.7.0',
         items: [
           {

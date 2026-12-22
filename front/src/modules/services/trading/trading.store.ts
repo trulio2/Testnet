@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type {
   OrderDraft,
+  ProcessedTimes,
   SymbolId,
   TradingAccount,
   TradingAccountV1,
@@ -26,12 +27,12 @@ export const tradingStore = create<TradingState>()(
     (set) => ({
       account: createAccount(Date.now()),
       drafts: {},
-      lastProcessedAt: 0,
+      processedAt: { spot: 0, futures: 0 },
       setAccount(account: TradingAccount) {
         set({ account })
       },
-      setLastProcessedAt(lastProcessedAt: number) {
-        set({ lastProcessedAt })
+      setProcessedAt(times: Partial<ProcessedTimes>) {
+        set((state) => ({ processedAt: { ...state.processedAt, ...times } }))
       },
       setDraft(symbol: SymbolId, draft: OrderDraft) {
         set((state) => ({ drafts: { ...state.drafts, [symbol]: draft } }))
@@ -39,10 +40,15 @@ export const tradingStore = create<TradingState>()(
     }),
     {
       name: 'trading-storage',
-      version: 6,
+      version: 7,
       migrate(persisted, version) {
-        const state = persisted as Omit<TradingState, 'account'> & {
+        const { lastProcessedAt = 0, ...state } = persisted as Omit<
+          TradingState,
+          'account'
+        > & {
           account: unknown
+          // One time for every feed, before version 7.
+          lastProcessedAt?: number
         }
         const now = Date.now()
         const v2 =
@@ -64,7 +70,16 @@ export const tradingStore = create<TradingState>()(
             ? migrateAccountFromV4(v4)
             : (state.account as TradingAccountV5)
 
-        return { ...state, account: migrateAccountFromV5(v5) }
+        const v6 =
+          version < 6
+            ? migrateAccountFromV5(v5)
+            : (state.account as TradingAccount)
+
+        return {
+          ...state,
+          account: v6,
+          processedAt: { spot: lastProcessedAt, futures: lastProcessedAt }
+        }
       },
       // Runs on every load rather than as a migration, so adding a symbol needs no
       // new version.
@@ -79,7 +94,7 @@ export const tradingStore = create<TradingState>()(
       },
       partialize: (state) => ({
         account: state.account,
-        lastProcessedAt: state.lastProcessedAt
+        processedAt: state.processedAt
       })
     }
   )

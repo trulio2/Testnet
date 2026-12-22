@@ -8,10 +8,8 @@ import type {
   Trade,
   TradingAccount
 } from '@/types'
-import { SYMBOLS } from '@/utils'
 import {
   applyPriceMove,
-  hasExposure,
   hasTriggerInRange,
   isSymbolExposed
 } from './trading.engine'
@@ -34,7 +32,8 @@ export interface SymbolTrade {
 
 export interface SimulationOptions {
   account: TradingAccount
-  start: number
+  // Where each symbol's missed time begins. Symbols left out aren't replayed.
+  starts: Partial<Record<SymbolId, number>>
   end: number
   marks: MarkPrices
   source: HistorySource
@@ -51,7 +50,6 @@ const LEVELS: { interval: CandleInterval; ms: number }[] = [
 const MINUTE_LEVEL = 2
 const SECOND_LEVEL = LEVELS.length - 1
 const PAGE_SIZE = 1000
-const SYMBOL_IDS = Object.keys(SYMBOLS) as SymbolId[]
 
 // Applies trades in time order, across symbols. They share money, so a fill on one
 // symbol can change what happens on the other.
@@ -149,10 +147,12 @@ async function loadTrades(
 // windows where an order or a liquidation price could be reached: days, then hours,
 // minutes, seconds and finally individual trades. Everything is worked out again
 // after each event, since a fill moves the liquidation price and a liquidation
-// cancels orders. Nothing is saved here, so a failed run can simply start over.
+// cancels orders. A symbol that only starts part way is read before that for its
+// price alone, which positions sharing its currency are valued with. Nothing is saved
+// here, so a failed run can simply start over.
 export async function runSimulation({
   account,
-  start,
+  starts,
   end,
   marks,
   source,
@@ -160,12 +160,28 @@ export async function runSimulation({
   onEvent
 }: SimulationOptions): Promise<TradingAccount> {
   const lastPrices: Partial<Record<SymbolId, number>> = {}
+  const symbols = (Object.keys(starts) as SymbolId[]).filter((symbol) =>
+    isSymbolExposed(account, symbol)
+  )
+  const getStart = (symbol: SymbolId) => starts[symbol] ?? end
+  const start = Math.min(end, ...symbols.map(getStart))
   let current = account
 
   const getMarks = () => ({ ...marks, ...lastPrices })
 
   const isHit = (symbol: SymbolId, candle: Candle, before: number) =>
+    before > getStart(symbol) &&
     hasTriggerInRange(current, symbol, candle, before, getMarks())
+
+  // A position opened since then was never worth anything at these older prices.
+  const isPriceNeeded = (symbol: SymbolId, before: number) => {
+    const position = current.positions[symbol]
+
+    return (
+      before > getStart(symbol) ||
+      (position !== undefined && position.updatedAt < before)
+    )
+  }
 
   // For periods the exchange no longer has finer data for. The usual guess at the
   // path inside a candle: to the nearer extreme, then the other, then the close.
@@ -192,19 +208,20 @@ export async function runSimulation({
   const scanTrades = async (from: number, to: number, bounds: Bounds) => {
     const trades: SymbolTrade[] = []
 
-    for (const symbol of SYMBOL_IDS) {
+    for (const symbol of symbols) {
       const bound = bounds[symbol]
+      const symbolStart = getStart(symbol)
 
       if (!bound?.candle || !isHit(symbol, bound.candle, to)) continue
 
       const loaded = await loadTrades(
         source,
         symbol,
-        Math.max(from, start),
+        Math.max(from, symbolStart),
         Math.min(to, end)
       )
 
-      if (loaded.length === 0 && from >= start && to <= end) {
+      if (loaded.length === 0 && from >= symbolStart && to <= end) {
         estimate(symbol, bound.candle)
       }
 
@@ -230,7 +247,8 @@ export async function runSimulation({
 
     for (
       let time = Math.floor(Math.max(from, start) / ms) * ms;
-      time < lastTime && hasExposure(current);
+      time < lastTime &&
+      symbols.some((symbol) => isSymbolExposed(current, symbol));
       time += ms
     ) {
       const windowEnd = time + ms
@@ -238,10 +256,15 @@ export async function runSimulation({
       const closes: Partial<Record<SymbolId, number>> = {}
       let isTouched = false
 
-      for (const symbol of SYMBOL_IDS) {
+      for (const symbol of symbols) {
         const parent = parents[symbol]
 
-        if (!isSymbolExposed(current, symbol)) continue
+        if (
+          !isSymbolExposed(current, symbol) ||
+          !isPriceNeeded(symbol, windowEnd)
+        ) {
+          continue
+        }
 
         if (
           parent &&
@@ -279,13 +302,14 @@ export async function runSimulation({
     }
 
     // The candle above said something happens in here, but there's nothing finer.
-    if (from < start || to > end) return
+    if (to > end) return
 
-    for (const symbol of SYMBOL_IDS) {
+    for (const symbol of symbols) {
       const parent = parents[symbol]
 
       if (
         parent?.candle &&
+        from >= getStart(symbol) &&
         parent.level === level - 1 &&
         !found.has(symbol) &&
         isHit(symbol, parent.candle, to)

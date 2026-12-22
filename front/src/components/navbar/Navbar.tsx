@@ -10,7 +10,8 @@ export default function Navbar() {
 
   const links = [
     { to: '/', label: t('nav.home') },
-    { to: '/wallet', label: t('nav.wallet') },
+    { to: '/backtest', label: t('nav.backtest') },
+    { to: '/wallet', label: t('nav.wallet') }
   ]
 
   const isLinkActive = (to: string) =>
