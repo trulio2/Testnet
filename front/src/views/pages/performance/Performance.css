@@ -1,0 +1,133 @@
+.performance-stats dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 14px 16px;
+}
+
+.performance-stats dt {
+  color: var(--dash-muted);
+  font-size: 11px;
+}
+
+.performance-stats dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 0;
+}
+
+.performance-stats strong {
+  font-family: var(--mono);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.performance-stats dd span {
+  color: var(--dash-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.performance-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--dash-border);
+}
+
+.performance-header p,
+.performance-header ul {
+  color: var(--dash-muted);
+  font-size: 12px;
+}
+
+.performance-header ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+  list-style: none;
+}
+
+.performance-header b {
+  color: var(--dash-text);
+  font-weight: 400;
+}
+
+.performance-key {
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+.performance-key.value {
+  background: var(--chart-strategy);
+}
+
+.performance-key.put-in {
+  background: var(--chart-hold);
+}
+
+.performance-chart {
+  position: relative;
+  display: grid;
+  height: 300px;
+  place-items: center;
+}
+
+.performance-chart > div:first-child {
+  position: absolute;
+  inset: 0;
+}
+
+.performance-warning {
+  padding: 10px 16px 0;
+  color: var(--dash-yellow);
+  font-size: 12px;
+}
+
+.performance-table tfoot th,
+.performance-table tfoot td {
+  position: static;
+  border-top: 1px solid var(--dash-border-strong);
+  color: var(--dash-text);
+  font-weight: 600;
+}
+
+.performance-table tfoot .pnl-up {
+  color: var(--dash-green);
+}
+
+.performance-table tfoot .pnl-down {
+  color: var(--dash-red);
+}
+
+.performance-note {
+  margin-left: 8px;
+  color: var(--dash-red);
+  font-size: 11px;
+}
+
+.performance-more {
+  margin: 10px 16px 14px;
+}
+
+@media (max-width: 860px) {
+  .performance-stats dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .performance-stats strong {
+    font-size: 15px;
+  }
+}

@@ -10,11 +10,12 @@ import type {
   SymbolId,
   Timeframe
 } from '@/types'
-import { mergeCandles, SYMBOLS, TIMEFRAME_SECONDS } from '@/utils'
+import { mergeCandles, SYMBOLS } from '@/utils'
 import { createPortfolio, createRuleStates } from '../backtest/backtest.rules'
 import { getWarmups, type PriceSeries } from '../backtest/backtest.series'
 import { getNextId } from '../backtest/backtest.strategies'
 import { getStrategyProblems } from '../backtest/backtest.validation'
+import { loadCandlesSince } from '../market/market.pages'
 import {
   advanceStrategy,
   getStepMs,
@@ -23,7 +24,6 @@ import {
 } from './live.engine'
 import { liveStore } from './live.store'
 
-const PAGE_SIZE = 1000
 // Gives the exchange a moment to finish the candle that just closed.
 const CLOSE_DELAY_MS = 2_000
 const NOT_READY_RETRY_MS = 3_000
@@ -318,7 +318,8 @@ export default class LiveService implements ILiveService {
       [...warmups].map(async ([size, warmup]) => {
         const kept = known.get(size) ?? []
         const last = kept.at(-1)
-        const added = await this.fetchCandles(
+        const added = await loadCandlesSince(
+          this.marketService,
           symbol,
           size,
           last ? last.time * 1000 : checkedUntil - warmup
@@ -335,29 +336,5 @@ export default class LiveService implements ILiveService {
     this.prices.set(id, prices)
 
     return { timeframe, candles, larger }
-  }
-
-  private async fetchCandles(
-    symbol: SymbolId,
-    timeframe: Timeframe,
-    from: number
-  ): Promise<Candle[]> {
-    const pages: Candle[][] = []
-    let startTime = from
-
-    for (;;) {
-      const page = await this.marketService.getHistoryCandles(
-        symbol,
-        timeframe,
-        { limit: PAGE_SIZE, startTime }
-      )
-      const last = page.at(-1)
-
-      pages.push(page)
-
-      if (!last || page.length < PAGE_SIZE) return mergeCandles(pages)
-
-      startTime = (last.time + TIMEFRAME_SECONDS[timeframe]) * 1000
-    }
   }
 }

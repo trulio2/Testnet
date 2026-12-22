@@ -22,6 +22,9 @@ export default function AccountSummary({ symbol }: { symbol: SymbolId }) {
     >
       <h2 className="trade-panel-title">
         {t('components.account.title')} ({config.quote})
+        <Link to="/wallet" className="account-link">
+          {t('components.account.addFunds')}
+        </Link>
       </h2>
       <dl className="account-rows">
         <dt>{t('components.account.wallet')}</dt>
@@ -39,9 +42,6 @@ export default function AccountSummary({ symbol }: { symbol: SymbolId }) {
         <dt>{t('components.account.available')}</dt>
         <dd>{formatMoney(summary.availableMargin)}</dd>
       </dl>
-      <Link to="/wallet" className="account-link">
-        {t('components.account.addFunds')}
-      </Link>
     </section>
   )
 }

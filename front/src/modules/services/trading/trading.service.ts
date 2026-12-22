@@ -411,6 +411,22 @@ export default class TradingService implements ITradingService {
     }
   }
 
+  public getAccount(): TradingAccount {
+    return tradingStore((state) => state.account)
+  }
+
+  public readAccount(): TradingAccount {
+    return tradingStore.getState().account
+  }
+
+  public subscribeAccount(
+    listener: (account: TradingAccount) => void
+  ): () => void {
+    return tradingStore.subscribe(({ account }, previous) => {
+      if (account !== previous.account) listener(account)
+    })
+  }
+
   public placeOrder(request: OrderRequest): PlaceOrderResult {
     if (!this.canTrade(request.symbol)) {
       return { ok: false, reason: 'marketUnavailable' }

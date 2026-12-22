@@ -80,7 +80,16 @@ import {
   useWallet
 } from './trading'
 
+import {
+  PerformanceService,
+  usePercentFormat,
+  usePerformance
+} from './performance'
+
 export {
+  PerformanceService,
+  usePercentFormat,
+  usePerformance,
   BacktestService,
   ChangelogRepository,
   ChangelogService,

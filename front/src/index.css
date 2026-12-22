@@ -118,8 +118,7 @@
   z-index: 10;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   padding: 6px 16px;
   border-bottom: 1px solid var(--border);
   background: color-mix(in srgb, var(--bg) 88%, transparent);
@@ -143,8 +142,8 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  min-width: 70px;
-  padding: 2px 8px;
+  min-width: 66px;
+  padding: 2px 6px;
   border: 1px solid transparent;
   border-radius: 4px;
   color: var(--dash-muted);
@@ -204,11 +203,16 @@
 }
 
 .navbar-brand {
+  margin-right: auto;
   font-family: var(--heading);
   font-weight: 500;
   font-size: 18px;
   color: var(--text-h);
   text-decoration: none;
+}
+
+.navbar-locale {
+  min-height: 32px;
 }
 
 .navbar-links {
@@ -222,10 +226,10 @@
 
 .navbar-link {
   display: inline-block;
-  padding: 6px 12px;
+  padding: 6px 9px;
   border-radius: 6px;
   color: var(--text);
-  font-size: 15px;
+  font-size: 14px;
   text-decoration: none;
   transition:
     background 0.15s ease,
@@ -273,6 +277,17 @@
   }
 }
 
+@media (max-width: 640px) {
+  .navbar-nav {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .navbar-links {
+    margin-left: -9px;
+  }
+}
+
 @media (max-width: 1024px) {
   .navbar {
     position: static;
@@ -281,12 +296,11 @@
 
   .symbol-tabs {
     flex-basis: 100%;
-    order: 1;
+    order: 2;
   }
 
   .navbar-link {
-    padding: 5px 9px;
-    font-size: 14px;
+    padding-block: 5px;
   }
 }
 

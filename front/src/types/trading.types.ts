@@ -341,6 +341,9 @@ export interface ITradingService {
   ): number | undefined
   fillPastSpot(trade: PastSpotTrade): PlaceOrderResult
   subscribeReset(listener: () => void): () => void
+  getAccount(): TradingAccount
+  readAccount(): TradingAccount
+  subscribeAccount(listener: (account: TradingAccount) => void): () => void
   placeOrder(request: OrderRequest): PlaceOrderResult
   cancelOrder(orderId: number): void
   closePosition(symbol: SymbolId): PlaceOrderResult

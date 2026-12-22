@@ -4,6 +4,19 @@ export default class ChangelogRepository implements IChangelogRepository {
   public getEntries(): ChangelogEntry[] {
     return [
       {
+        version: '0.13.0',
+        items: [
+          {
+            type: 'added',
+            text: 'Performance page: your profit, return, win rate and largest drop, with the results of each symbol and closed trade after fees.'
+          },
+          {
+            type: 'added',
+            text: 'See what your account was worth over time, including while the page was closed.'
+          }
+        ]
+      },
+      {
         version: '0.12.0',
         items: [
           {

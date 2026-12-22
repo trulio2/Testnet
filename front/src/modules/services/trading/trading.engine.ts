@@ -55,7 +55,7 @@ export const DEFAULT_FEE_RATES: FeeRates = {
 }
 const FEE_RATE_DECIMALS = 6
 export const MAINTENANCE_MARGIN_RATE = 0.005
-const MAX_FILLS = 200
+export const MAX_FILLS = 200
 const MAX_LEDGER_ENTRIES = 500
 const MAX_LIQUIDATION_NOTICES = 20
 const MONEY_DECIMALS = 2

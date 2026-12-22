@@ -9,18 +9,25 @@ export const en: ITranslations = {
         'Simulated funds for testing. USD backs BTC/USD, the stocks and gold, and BRL backs USD/BRL. USD bought or sold on USD/BRL spot uses this same USD balance.',
       reset: 'Reset account',
       resetConfirm:
-        'Reset the account? Balances return to their starting amounts, and positions, spot holdings, open orders, fills, funds history and live strategies are cleared.'
+        'Reset the account? Balances return to their starting amounts, and positions, spot holdings, open orders, fills, funds history, performance and live strategies are cleared.'
     },
     backtest: {
       title: 'Backtest',
       description:
         'Test a strategy on past prices, and see how it would have done.'
     },
+    performance: {
+      title: 'Performance',
+      description: 'How your trading has done since {time} UTC.',
+      partial:
+        'How your trading has done since {time} UTC. Older fills are no longer kept.'
+    },
     changelog: {}
   },
   nav: {
     home: 'Home',
     backtest: 'Backtest',
+    performance: 'Performance',
     wallet: 'Wallet',
     changelog: 'Changelog'
   },
@@ -573,6 +580,48 @@ export const en: ITranslations = {
       missed: 'Filled at its past price, because the page was closed.',
       soldOnStop: 'Sold when stopped',
       note: 'The page has to be open to trade at live prices. What was missed while it was closed is worked out when you come back, at the prices of that time.'
+    },
+    performance: {
+      summary: 'Summary',
+      profit: 'Profit',
+      profitNote: '{open} of it is still open',
+      return: 'Return',
+      returnNote: 'On the {amount} you put in',
+      value: 'Account value',
+      valueNote: 'Balance and everything open',
+      drawdown: 'Largest drop',
+      drawdownNote: 'From its highest value',
+      winRate: 'Win rate',
+      winRateNote: '{wins} of {count} closed trades',
+      profitFactor: 'Profit factor',
+      profitFactorNote: 'Won for each 1 lost',
+      averageWin: 'Average win',
+      averageLoss: 'Average loss',
+      best: 'Best: {amount}',
+      worst: 'Worst: {amount}',
+      chart: 'Account value over time',
+      putIn: 'Put in',
+      failed: 'Could not load past prices. Trying again every minute.',
+      loading: 'Loading past prices',
+      bySymbol: 'By symbol',
+      bySymbolNote: 'Results are after fees.',
+      symbol: 'Symbol',
+      closed: 'Closed trades',
+      closedResult: 'Closed',
+      openResult: 'Still open',
+      fees: 'Fees',
+      total: 'Total',
+      lossCovered: 'Losses beyond the balance, covered',
+      noTrades: 'Nothing traded in this currency yet.',
+      trades: 'Closed trades',
+      tradesNote:
+        'Each time a position or holding was closed, or part of it. After fees.',
+      noClosed: 'No closed trades yet.',
+      position: 'Position',
+      quantity: 'Quantity',
+      closePrice: 'Closed at',
+      result: 'Result',
+      showMore: 'Show more ({count} left)'
     },
     ordersPanel: {
       strategies: 'Strategies',

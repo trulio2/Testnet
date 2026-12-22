@@ -9,18 +9,25 @@ export const pt: ITranslations = {
         'Fundos simulados para testes. USD garante BTC/USD, as ações e o ouro, e BRL garante USD/BRL. USD comprado ou vendido no spot de USD/BRL usa este mesmo saldo em USD.',
       reset: 'Redefinir conta',
       resetConfirm:
-        'Redefinir a conta? Os saldos voltam aos valores iniciais, e posições, saldos spot, ordens abertas, execuções, histórico de fundos e estratégias ao vivo serão apagados.'
+        'Redefinir a conta? Os saldos voltam aos valores iniciais, e posições, saldos spot, ordens abertas, execuções, histórico de fundos, desempenho e estratégias ao vivo serão apagados.'
     },
     backtest: {
       title: 'Backtest',
       description:
         'Teste uma estratégia em preços passados e veja como ela teria se saído.'
     },
+    performance: {
+      title: 'Desempenho',
+      description: 'Como suas operações se saíram desde {time} UTC.',
+      partial:
+        'Como suas operações se saíram desde {time} UTC. Execuções mais antigas não são mais guardadas.'
+    },
     changelog: {}
   },
   nav: {
     home: 'Início',
     backtest: 'Backtest',
+    performance: 'Desempenho',
     wallet: 'Carteira',
     changelog: 'Changelog'
   },
@@ -585,6 +592,49 @@ export const pt: ITranslations = {
       missed: 'Executada ao preço da época, porque a página estava fechada.',
       soldOnStop: 'Vendido ao parar',
       note: 'A página precisa estar aberta para operar a preços ao vivo. O que ficou para trás enquanto ela estava fechada é calculado quando você volta, aos preços da época.'
+    },
+    performance: {
+      summary: 'Resumo',
+      profit: 'Lucro',
+      profitNote: '{open} disso ainda está aberto',
+      return: 'Retorno',
+      returnNote: 'Sobre os {amount} que você colocou',
+      value: 'Valor da conta',
+      valueNote: 'Saldo e tudo que está aberto',
+      drawdown: 'Maior queda',
+      drawdownNote: 'A partir do maior valor',
+      winRate: 'Taxa de acerto',
+      winRateNote: '{wins} de {count} negociações fechadas',
+      profitFactor: 'Fator de lucro',
+      profitFactorNote: 'Ganho para cada 1 perdido',
+      averageWin: 'Ganho médio',
+      averageLoss: 'Perda média',
+      best: 'Melhor: {amount}',
+      worst: 'Pior: {amount}',
+      chart: 'Valor da conta ao longo do tempo',
+      putIn: 'Colocado',
+      failed:
+        'Não foi possível carregar os preços passados. Nova tentativa a cada minuto.',
+      loading: 'Carregando preços passados',
+      bySymbol: 'Por símbolo',
+      bySymbolNote: 'Resultados já com as taxas.',
+      symbol: 'Símbolo',
+      closed: 'Negociações fechadas',
+      closedResult: 'Fechado',
+      openResult: 'Ainda aberto',
+      fees: 'Taxas',
+      total: 'Total',
+      lossCovered: 'Perdas além do saldo, cobertas',
+      noTrades: 'Nada negociado nesta moeda ainda.',
+      trades: 'Negociações fechadas',
+      tradesNote:
+        'Cada vez que uma posição ou um saldo spot foi fechado, mesmo em parte. Já com as taxas.',
+      noClosed: 'Nenhuma negociação fechada ainda.',
+      position: 'Posição',
+      quantity: 'Quantidade',
+      closePrice: 'Fechado a',
+      result: 'Resultado',
+      showMore: 'Mostrar mais (faltam {count})'
     },
     ordersPanel: {
       strategies: 'Estratégias',

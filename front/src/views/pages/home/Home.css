@@ -874,7 +874,7 @@ h2.trade-panel-title {
   grid-template-columns: 1fr auto;
   gap: 4px 8px;
   margin: 0;
-  padding: 10px 12px 8px;
+  padding: 0px 12px 8px;
 }
 
 .account-rows dt {

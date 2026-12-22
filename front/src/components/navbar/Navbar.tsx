@@ -11,6 +11,7 @@ export default function Navbar() {
   const links = [
     { to: '/', label: t('nav.home') },
     { to: '/backtest', label: t('nav.backtest') },
+    { to: '/performance', label: t('nav.performance') },
     { to: '/wallet', label: t('nav.wallet') }
   ]
 
@@ -25,7 +26,7 @@ export default function Navbar() {
         TN
       </Link>
       {symbol && <TickerBar symbol={symbol} />}
-      <nav aria-label="Primary">
+      <nav className="navbar-nav" aria-label="Primary">
         <ul className="navbar-links">
           {links.map((link) => (
             <li key={link.to}>
@@ -37,16 +38,16 @@ export default function Navbar() {
               </Link>
             </li>
           ))}
-          <select
-            value={locale}
-            onChange={(e) => setLocale(e.target.value as Locale)}
-            className="w-full px-2 py-1.5 text-sm border border-[var(--border)] rounded-md bg-[var(--bg)] text-[var(--text)] cursor-pointer focus:outline-none focus:border-[var(--accent)]"
-          >
-            <option value="en">English</option>
-            <option value="pt">Português</option>
-          </select>
         </ul>
       </nav>
+      <select
+        value={locale}
+        onChange={(e) => setLocale(e.target.value as Locale)}
+        className="navbar-locale px-2 py-1.5 text-sm border border-[var(--border)] rounded-md bg-[var(--bg)] text-[var(--text)] cursor-pointer focus:outline-none focus:border-[var(--accent)]"
+      >
+        <option value="en">English</option>
+        <option value="pt">Português</option>
+      </select>
     </header>
   )
 }

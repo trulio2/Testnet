@@ -164,12 +164,8 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
       className="order-form"
       aria-label={t('components.orderForm.title')}
     >
-      <h2 className="trade-panel-title">{t('components.orderForm.title')}</h2>
       <div className="order-form-body">
         <div className="order-leverage">
-          <span id="order-leverage-label">
-            {t('components.orderForm.mode')}
-          </span>
           <div role="group" aria-labelledby="order-leverage-label">
             <button
               type="button"

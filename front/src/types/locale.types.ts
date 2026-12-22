@@ -24,12 +24,18 @@ interface IPages {
     title: string
     description: string
   }
+  performance: {
+    title: string
+    description: string
+    partial: string
+  }
   changelog: {}
 }
 
 interface INav {
   home: string
   backtest: string
+  performance: string
   wallet: string
   changelog: string
 }
@@ -455,6 +461,47 @@ interface IComponents {
     missed: string
     soldOnStop: string
     note: string
+  }
+  performance: {
+    summary: string
+    profit: string
+    profitNote: string
+    return: string
+    returnNote: string
+    value: string
+    valueNote: string
+    drawdown: string
+    drawdownNote: string
+    winRate: string
+    winRateNote: string
+    profitFactor: string
+    profitFactorNote: string
+    averageWin: string
+    averageLoss: string
+    best: string
+    worst: string
+    chart: string
+    putIn: string
+    failed: string
+    loading: string
+    bySymbol: string
+    bySymbolNote: string
+    symbol: string
+    closed: string
+    closedResult: string
+    openResult: string
+    fees: string
+    total: string
+    lossCovered: string
+    noTrades: string
+    trades: string
+    tradesNote: string
+    noClosed: string
+    position: string
+    quantity: string
+    closePrice: string
+    result: string
+    showMore: string
   }
   ordersPanel: {
     strategies: string

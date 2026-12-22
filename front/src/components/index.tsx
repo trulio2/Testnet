@@ -17,6 +17,10 @@ import Navbar from './navbar/Navbar'
 import OrderBook from './orderBook/OrderBook'
 import OrderForm from './orderForm/OrderForm'
 import OrdersPanel from './ordersPanel/OrdersPanel'
+import ClosedTrades from './performance/ClosedTrades'
+import PerformanceChart from './performance/PerformanceChart'
+import PerformanceStats from './performance/PerformanceStats'
+import SymbolResults from './performance/SymbolResults'
 import PriceChart from './priceChart/PriceChart'
 import RecentTrades from './recentTrades/RecentTrades'
 import SessionNotice from './sessionNotice/SessionNotice'
@@ -42,6 +46,10 @@ export {
   OrderBook,
   OrderForm,
   OrdersPanel,
+  ClosedTrades,
+  PerformanceChart,
+  PerformanceStats,
+  SymbolResults,
   PriceChart,
   RecentTrades,
   SessionNotice,
