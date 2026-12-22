@@ -1,11 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   IMarketService,
+  ITradingService,
   MarketEventListener,
   Order,
+  OrderEvent,
   OrderBook,
+  OrderRequest,
   SymbolId,
-  Trade
+  Trade,
+  TradeMarket
 } from '@/types'
 import { SYMBOLS } from '@/utils'
 import { createHistory, type PricePoint } from './trading.history.fixture'
@@ -23,7 +27,7 @@ vi.hoisted(() => {
   })
 })
 
-const { createAccount } = await import('./trading.engine')
+const { createAccount, getLiquidationPrice } = await import('./trading.engine')
 const { tradingStore } = await import('./trading.store')
 const { simulationStore } = await import('./simulation.store')
 const { default: TradingService } = await import('./trading.service')
@@ -107,6 +111,14 @@ function seed(orders: Order[], lastProcessedAt = 0) {
     processedAt: { spot: lastProcessedAt, futures: lastProcessedAt }
   })
   simulationStore.setState({ run: null, pausedFeeds: [] })
+}
+
+function closeAll(service: ITradingService, market: TradeMarket) {
+  const request = service.readClosingRequest('BTCUSD', market)
+
+  if (!request) throw new Error('Nothing to close')
+
+  return service.placeOrder(request)
 }
 
 const run = () => simulationStore.getState().run
@@ -1040,7 +1052,7 @@ describe('spot', () => {
       qty: 1,
       price: 200
     })
-    service.sellSpotHolding('BTCUSD')
+    closeAll(service, 'spot')
 
     expect(account().spot.BTCUSD?.qty).toBe(1)
     expect(account().openOrders).toHaveLength(1)
@@ -1049,7 +1061,7 @@ describe('spot', () => {
   it('does nothing when there is nothing to sell', () => {
     const { service } = setupSpot()
 
-    expect(service.sellSpotHolding('BTCUSD')).toEqual({ ok: true })
+    expect(service.readClosingRequest('BTCUSD', 'spot')).toBeNull()
     expect(account().fills).toHaveLength(0)
   })
 
@@ -1138,7 +1150,7 @@ describe('stops', () => {
       qty: 1,
       exits: { stopLoss: 95, takeProfit: 120 }
     })
-    service.closePosition('BTCUSD')
+    closeAll(service, 'margin')
 
     expect(account().openOrders).toEqual([])
   })
@@ -1159,5 +1171,251 @@ describe('stops', () => {
       time: 22 * MINUTE
     })
     expect(run()?.events).toMatchObject([{ kind: 'fill', isStop: true }])
+  })
+})
+
+describe('order announcements', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 30 * MINUTE })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const BOOK: OrderBook = {
+    bids: [{ price: 99, qty: 1000 }],
+    asks: [{ price: 101, qty: 1000 }]
+  }
+
+  // Nothing is open, so there is nothing to replay and trading starts at once.
+  function setupTrading() {
+    seed([])
+
+    const context = setup()
+    const events: OrderEvent[] = []
+
+    context.setBook(BOOK)
+    context.open()
+    context.service.subscribeOrders((event) => events.push(event))
+
+    return { ...context, events }
+  }
+
+  it('tells about a market order once, when it fills', () => {
+    const { events, service } = setupTrading()
+    const result = service.placeOrder({
+      symbol: 'BTCUSD',
+      side: 'buy',
+      type: 'market',
+      qty: 1
+    })
+
+    expect(events).toEqual([
+      { kind: 'filled', fill: result.ok ? result.fill : undefined }
+    ])
+  })
+
+  it('tells about a limit order when it is placed and when it fills', () => {
+    const { events, sendTrade, service } = setupTrading()
+
+    service.placeOrder({
+      symbol: 'BTCUSD',
+      side: 'buy',
+      type: 'limit',
+      qty: 1,
+      price: 95
+    })
+    sendTrade(trade(Date.now(), 96))
+    expect(events).toMatchObject([{ kind: 'placed', order: { price: 95 } }])
+
+    sendTrade(trade(Date.now(), 95))
+    sendTrade(trade(Date.now(), 94))
+    expect(events).toHaveLength(2)
+    expect(events[1]).toMatchObject({
+      kind: 'filled',
+      fill: { side: 'buy', qty: 1, price: 95 }
+    })
+  })
+
+  it('tells about closing a position', () => {
+    const { events, service } = setupTrading()
+
+    service.placeOrder({
+      symbol: 'BTCUSD',
+      side: 'buy',
+      type: 'market',
+      qty: 1
+    })
+    closeAll(service, 'margin')
+
+    expect(events).toMatchObject([
+      { kind: 'filled', fill: { side: 'buy' } },
+      { kind: 'filled', fill: { side: 'sell', realizedPnl: -2 } }
+    ])
+  })
+
+  it('never opens a position when the one being closed is gone', () => {
+    const { events, service } = setupTrading()
+
+    service.placeOrder({
+      symbol: 'BTCUSD',
+      side: 'buy',
+      type: 'market',
+      qty: 1
+    })
+
+    const request = service.readClosingRequest('BTCUSD', 'margin')
+
+    if (!request) throw new Error('Nothing to close')
+
+    expect(service.placeOrder(request).ok).toBe(true)
+    // Confirmed after something else closed it.
+    expect(service.placeOrder(request)).toEqual({
+      ok: false,
+      reason: 'nothingToReduce'
+    })
+    expect(service.readClosingRequest('BTCUSD', 'margin')).toBeNull()
+    expect(tradingStore.getState().account.positions).toEqual({})
+    expect(events).toHaveLength(2)
+  })
+
+  it('says nothing about a refused order', () => {
+    const { events, service } = setupTrading()
+
+    service.placeOrder({
+      symbol: 'BTCUSD',
+      side: 'buy',
+      type: 'market',
+      qty: 1e6
+    })
+
+    expect(events).toEqual([])
+  })
+
+  it('says nothing about strategy trades from a while ago', () => {
+    const { events, service } = setupTrading()
+    const buy = (time: number) =>
+      service.fillPastSpot({
+        symbol: 'BTCUSD',
+        side: 'buy',
+        qty: 1,
+        price: 100,
+        time
+      })
+
+    expect(buy(Date.now() - 10 * MINUTE).ok).toBe(true)
+    expect(events).toEqual([])
+    expect(buy(Date.now()).ok).toBe(true)
+    expect(events).toHaveLength(1)
+  })
+
+  it('says nothing about what filled while the page was closed', async () => {
+    seed([order(1, 0)])
+
+    const { events, reconnect, service } = {
+      ...setup({ BTCUSD: [[10 * MINUTE, 90]] }),
+      events: [] as OrderEvent[]
+    }
+
+    service.subscribeOrders((event) => events.push(event))
+    await reconnect()
+
+    expect(tradingStore.getState().account.fills).toHaveLength(1)
+    expect(events).toEqual([])
+  })
+
+  describe('readOrderPreview', () => {
+    it('says what placing the order does, without placing it', () => {
+      const { events, service } = setupTrading()
+      const request: OrderRequest = {
+        symbol: 'BTCUSD',
+        side: 'buy',
+        type: 'market',
+        qty: 2
+      }
+
+      service.setLeverage('BTCUSD', 10)
+
+      const before = tradingStore.getState().account
+      const preview = service.readOrderPreview(request)
+
+      expect(tradingStore.getState().account).toBe(before)
+      expect(events).toEqual([])
+
+      const placed = service.placeOrder(request)
+
+      if (!preview.ok || !placed.ok) throw new Error('Refused')
+
+      expect(preview).toMatchObject({
+        qty: 2,
+        price: placed.fill?.price,
+        value: 202,
+        fee: placed.fill?.fee,
+        isImmediate: true
+      })
+    })
+
+    it('uses the rate a waiting order will pay', () => {
+      const { service } = setupTrading()
+
+      service.setFeeRates('BTCUSD', { maker: -0.0001, taker: 0.001 })
+
+      const base = { symbol: 'BTCUSD', side: 'buy', qty: 1 } as const
+
+      expect(
+        service.readOrderPreview({ ...base, type: 'limit', price: 90 })
+      ).toMatchObject({
+        price: 90,
+        fee: expect.closeTo(-0.009),
+        isImmediate: false
+      })
+      expect(
+        service.readOrderPreview({ ...base, type: 'stop', price: 110 })
+      ).toMatchObject({
+        price: 110,
+        fee: expect.closeTo(0.11),
+        isImmediate: false
+      })
+      // Already available, so it fills at the better price.
+      expect(
+        service.readOrderPreview({ ...base, type: 'limit', price: 105 })
+      ).toMatchObject({ price: 101, isImmediate: true })
+    })
+
+    it('gives the liquidation price of the whole position', () => {
+      const { service } = setupTrading()
+      const request: OrderRequest = {
+        symbol: 'BTCUSD',
+        side: 'sell',
+        type: 'market',
+        qty: 900
+      }
+      const preview = service.readOrderPreview(request)
+
+      service.placeOrder(request)
+
+      const { account } = tradingStore.getState()
+
+      expect(preview).toMatchObject({
+        liquidationPrice: getLiquidationPrice(account, 'BTCUSD', {})
+      })
+      expect(
+        service.readOrderPreview({ ...request, side: 'buy' })
+      ).toMatchObject({ ok: true, liquidationPrice: undefined })
+    })
+
+    it('says why an order would be refused', () => {
+      const { service } = setupTrading()
+
+      expect(
+        service.readOrderPreview({
+          symbol: 'BTCUSD',
+          side: 'buy',
+          type: 'market',
+          qty: NaN
+        })
+      ).toEqual({ ok: false, reason: 'invalidQty' })
+    })
   })
 })

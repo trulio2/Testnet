@@ -14,6 +14,7 @@ import LiveStrategies from './liveStrategies/LiveStrategies'
 import StartLive from './liveStrategies/StartLive'
 import MarketStats from './marketStats/MarketStats'
 import Navbar from './navbar/Navbar'
+import Notifications from './notifications/Notifications'
 import OrderBook from './orderBook/OrderBook'
 import OrderForm from './orderForm/OrderForm'
 import OrdersPanel from './ordersPanel/OrdersPanel'
@@ -43,6 +44,7 @@ export {
   LiveStrategies,
   MarketStats,
   Navbar,
+  Notifications,
   OrderBook,
   OrderForm,
   OrdersPanel,

@@ -17,9 +17,12 @@ import type {
   Fill,
   LiveStrategy,
   Order,
+  OrderRequest,
   PositionView,
-  SpotHoldingView
+  SpotHoldingView,
+  SymbolId
 } from '@/types'
+import OrderConfirmDialog from '../orderForm/OrderConfirmDialog'
 
 type PanelTab = 'positions' | 'spot' | 'orders' | 'fills' | 'strategies'
 
@@ -29,11 +32,16 @@ function getPnlClass(value: number) {
   return value > 0 ? 'pnl-up' : 'pnl-down'
 }
 
-function PositionRow({ position }: { position: PositionView }) {
+function PositionRow({
+  position,
+  onClose
+}: {
+  position: PositionView
+  onClose: (symbol: SymbolId) => void
+}) {
   const { t } = useLocale()
   const { config, formatPrice, formatQty } = useSymbol(position.symbol)
   const { formatSignedMoney } = useMoneyFormat()
-  const { closePosition } = useTradingActions()
   const isLong = position.qty > 0
 
   return (
@@ -61,7 +69,7 @@ function PositionRow({ position }: { position: PositionView }) {
         <button
           type="button"
           className="panel-action"
-          onClick={() => closePosition(position.symbol)}
+          onClick={() => onClose(position.symbol)}
         >
           {t('components.ordersPanel.close')}
         </button>
@@ -70,11 +78,16 @@ function PositionRow({ position }: { position: PositionView }) {
   )
 }
 
-function SpotRow({ holding }: { holding: SpotHoldingView }) {
+function SpotRow({
+  holding,
+  onSell
+}: {
+  holding: SpotHoldingView
+  onSell: (symbol: SymbolId) => void
+}) {
   const { t } = useLocale()
   const { config, formatPrice, formatQty } = useSymbol(holding.symbol)
   const { formatMoney, formatSignedMoney } = useMoneyFormat()
-  const { sellSpotHolding } = useTradingActions()
 
   return (
     <tr>
@@ -100,7 +113,7 @@ function SpotRow({ holding }: { holding: SpotHoldingView }) {
           type="button"
           className="panel-action"
           disabled={holding.availableQty <= 0}
-          onClick={() => sellSpotHolding(holding.symbol)}
+          onClick={() => onSell(holding.symbol)}
         >
           {t('components.ordersPanel.sellAll')}
         </button>
@@ -234,6 +247,14 @@ export default function OrdersPanel() {
   const orders = useOpenOrders()
   const fills = useFills()
   const strategies = useLiveStrategies()
+  const { getClosingRequest, placeOrder } = useTradingActions()
+  // Waits for the user to confirm it.
+  const [closing, setClosing] = useState<OrderRequest | null>(null)
+
+  const confirmClosing = (request: OrderRequest) => {
+    // When it's refused, the window stays open and says why.
+    if (placeOrder(request).ok) setClosing(null)
+  }
 
   const counts: Record<PanelTab, number> = {
     positions: positions.length,
@@ -288,7 +309,13 @@ export default function OrdersPanel() {
                 </thead>
                 <tbody>
                   {positions.map((position) => (
-                    <PositionRow key={position.symbol} position={position} />
+                    <PositionRow
+                      key={position.symbol}
+                      position={position}
+                      onClose={(symbol) =>
+                        setClosing(getClosingRequest(symbol, 'margin'))
+                      }
+                    />
                   ))}
                 </tbody>
               </>
@@ -309,7 +336,13 @@ export default function OrdersPanel() {
                 </thead>
                 <tbody>
                   {spotHoldings.map((holding) => (
-                    <SpotRow key={holding.symbol} holding={holding} />
+                    <SpotRow
+                      key={holding.symbol}
+                      holding={holding}
+                      onSell={(symbol) =>
+                        setClosing(getClosingRequest(symbol, 'spot'))
+                      }
+                    />
                   ))}
                 </tbody>
               </>
@@ -381,6 +414,18 @@ export default function OrdersPanel() {
           </table>
         )}
       </div>
+      {closing && (
+        <OrderConfirmDialog
+          request={closing}
+          title={
+            closing.market === 'spot'
+              ? label('sellAll')
+              : t('components.orderConfirm.closePosition')
+          }
+          onConfirm={() => confirmClosing(closing)}
+          onCancel={() => setClosing(null)}
+        />
+      )}
     </section>
   )
 }

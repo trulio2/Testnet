@@ -9,6 +9,7 @@ import {
   useMarkPrice,
   useMoneyFormat,
   useOrderDraft,
+  useOrderRejectionLabel,
   usePosition,
   useSpendable,
   useSpotHolding,
@@ -16,19 +17,21 @@ import {
   useTradeMode,
   useTradingActions
 } from '@/modules/services'
-import type { OrderDraft, OrderType, SymbolId, TradeSide } from '@/types'
+import type {
+  OrderDraft,
+  OrderRequest,
+  OrderType,
+  SymbolId,
+  TradeSide
+} from '@/types'
+import OrderConfirmDialog from './OrderConfirmDialog'
 
 const ORDER_TYPES: OrderType[] = ['market', 'limit', 'stop']
 const EXIT_FIELDS = ['stopLoss', 'takeProfit'] as const
 
-interface Feedback {
-  isError: boolean
-  text: string
-}
-
 export default function OrderForm({ symbol }: { symbol: SymbolId }) {
   const { t } = useLocale()
-  const { config, formatPrice, formatQty } = useSymbol(symbol)
+  const { config, formatQty } = useSymbol(symbol)
   const { formatMoney, parseDecimal } = useMoneyFormat()
   const draft = useOrderDraft(symbol)
   const markPrice = useMarkPrice(symbol)
@@ -40,9 +43,17 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
   const spendable = useSpendable(config.quote)
   const spotHolding = useSpotHolding(symbol)
   const position = usePosition(symbol)
-  const { placeOrder, setLeverage, setTradeMode, updateOrderDraft } =
-    useTradingActions()
-  const [feedback, setFeedback] = useState<Feedback | null>(null)
+  const {
+    checkOrder,
+    placeOrder,
+    setLeverage,
+    setTradeMode,
+    updateOrderDraft
+  } = useTradingActions()
+  const getRejectionLabel = useOrderRejectionLabel(symbol)
+  const [error, setError] = useState<string | null>(null)
+  // Waits for the user to confirm it.
+  const [pending, setPending] = useState<OrderRequest | null>(null)
 
   const isMarket = draft.type === 'market'
   const isStop = draft.type === 'stop'
@@ -61,22 +72,19 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
 
     if (result.ok) setTradeMode(symbol, 'margin')
 
-    setFeedback(
+    setError(
       result.ok
         ? null
-        : {
-            isError: true,
-            text: t('components.orderForm.leverageRejected', {
-              quote: config.quote,
-              leverage: option
-            })
-          }
+        : t('components.orderForm.leverageRejected', {
+            quote: config.quote,
+            leverage: option
+          })
     )
   }
 
   const selectSpot = () => {
     setTradeMode(symbol, 'spot')
-    setFeedback(null)
+    setError(null)
   }
 
   // A stop is mostly used to protect what's open, so it starts out that way. Its
@@ -105,14 +113,14 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
     }
 
     updateOrderDraft(symbol, changes)
-    setFeedback(null)
+    setError(null)
   }
 
   const parseOptional = (value: string) =>
     value.trim() ? parseDecimal(value) : undefined
 
   const submit = (side: TradeSide) => {
-    const result = placeOrder({
+    const request: OrderRequest = {
       symbol,
       side,
       type: draft.type,
@@ -126,36 +134,22 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
             takeProfit: parseOptional(draft.takeProfit)
           }
         : undefined
-    })
+    }
+    const preview = checkOrder(request)
+
+    setError(preview.ok ? null : getRejectionLabel(preview.reason))
+    setPending(preview.ok ? request : null)
+  }
+
+  const confirm = (request: OrderRequest) => {
+    const result = placeOrder(request)
+
+    setPending(null)
+    setError(result.ok ? null : getRejectionLabel(result.reason))
 
     // They belong to that order: left in, they'd be refused when closing it.
-    if (result.ok && hasExits) {
+    if (result.ok && request.exits) {
       updateOrderDraft(symbol, { stopLoss: '', takeProfit: '' })
-    }
-
-    if (!result.ok) {
-      setFeedback({
-        isError: true,
-        text: t(`components.orderForm.errors.${result.reason}`, {
-          min: config.minNotional,
-          quote: config.quote,
-          base: config.base,
-          available: formatQty(spotHolding.availableQty)
-        })
-      })
-    } else if (result.fill) {
-      setFeedback({
-        isError: false,
-        text: t('components.orderForm.filled', {
-          qty: formatQty(result.fill.qty),
-          price: formatPrice(result.fill.price)
-        })
-      })
-    } else {
-      setFeedback({
-        isError: false,
-        text: t(`components.orderForm.${isStop ? 'placedStop' : 'placed'}`)
-      })
     }
   }
 
@@ -344,15 +338,19 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
           </p>
         )}
 
-        {feedback && (
-          <p
-            className={`order-feedback${feedback.isError ? ' order-feedback-error' : ''}`}
-            role="status"
-          >
-            {feedback.text}
+        {error && (
+          <p className="order-feedback order-feedback-error" role="status">
+            {error}
           </p>
         )}
       </div>
+      {pending && (
+        <OrderConfirmDialog
+          request={pending}
+          onConfirm={() => confirm(pending)}
+          onCancel={() => setPending(null)}
+        />
+      )}
     </section>
   )
 }

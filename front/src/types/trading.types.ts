@@ -234,6 +234,24 @@ export type PlaceOrderResult =
   | { ok: true; fill?: Fill; order?: Order }
   | { ok: false; reason: OrderRejection }
 
+// What an order would do if it were placed now.
+export type OrderPreview =
+  | {
+      ok: true
+      // Can be less than asked for when it's reduce only.
+      qty: number
+      price: number
+      value: number
+      fee: number
+      isImmediate: boolean
+      // Of the whole position, once an order that fills now is in it.
+      liquidationPrice?: number
+    }
+  | { ok: false; reason: OrderRejection }
+
+export type OrderEvent =
+  { kind: 'placed'; order: Order } | { kind: 'filled'; fill: Fill }
+
 export interface AccountSummary {
   walletBalance: number
   unrealizedPnl: number
@@ -318,7 +336,7 @@ export interface ITradingService {
   getSpendable(currency: Currency): number
   getSpotHolding(symbol: SymbolId): SpotHoldingView
   getSpotHoldings(): SpotHoldingView[]
-  sellSpotHolding(symbol: SymbolId): PlaceOrderResult
+  readClosingRequest(symbol: SymbolId, market: TradeMarket): OrderRequest | null
   getTradeMode(symbol: SymbolId): TradeMarket
   setTradeMode(symbol: SymbolId, mode: TradeMarket): void
   getLeverage(symbol: SymbolId): number
@@ -344,9 +362,13 @@ export interface ITradingService {
   getAccount(): TradingAccount
   readAccount(): TradingAccount
   subscribeAccount(listener: (account: TradingAccount) => void): () => void
+  // Orders placed and filled now, without what is replayed from while the page was
+  // closed.
+  subscribeOrders(listener: (event: OrderEvent) => void): () => void
+  getOrderPreview(request: OrderRequest): OrderPreview
+  readOrderPreview(request: OrderRequest): OrderPreview
   placeOrder(request: OrderRequest): PlaceOrderResult
   cancelOrder(orderId: number): void
-  closePosition(symbol: SymbolId): PlaceOrderResult
   resetAccount(): void
 }
 

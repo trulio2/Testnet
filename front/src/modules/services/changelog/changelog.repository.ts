@@ -4,6 +4,19 @@ export default class ChangelogRepository implements IChangelogRepository {
   public getEntries(): ChangelogEntry[] {
     return [
       {
+        version: '0.14.0',
+        items: [
+          {
+            type: 'added',
+            text: 'Orders are confirmed first, also when closing a position or selling a whole spot holding, in a window with the price, value, fee and liquidation price to expect.'
+          },
+          {
+            type: 'added',
+            text: 'A notification in the bottom right corner when an order is placed and when one fills, on every page.'
+          }
+        ]
+      },
+      {
         version: '0.13.0',
         items: [
           {

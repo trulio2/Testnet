@@ -10,6 +10,7 @@ import LiveService from '@/modules/services/live/live.service'
 import LocaleService from '@/modules/services/locale/locale.service'
 import MarketRepository from '@/modules/services/market/market.repository'
 import MarketService from '@/modules/services/market/market.service'
+import NotificationsService from '@/modules/services/notifications/notifications.service'
 import PerformanceService from '@/modules/services/performance/performance.service'
 import SessionService from '@/modules/services/session/session.service'
 import TradingService from '@/modules/services/trading/trading.service'
@@ -83,6 +84,12 @@ class IoC {
       case SERVICES.INDICATORS:
         newInstance = new IndicatorsService(
           this.getOrCreateInstance<IMarketService>(SERVICES.MARKET)
+        )
+        break
+
+      case SERVICES.NOTIFICATIONS:
+        newInstance = new NotificationsService(
+          this.getOrCreateInstance<ITradingService>(SERVICES.TRADING)
         )
         break
 

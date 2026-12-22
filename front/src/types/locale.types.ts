@@ -265,9 +265,6 @@ interface IComponents {
     leverageRejected: string
     buy: string
     sell: string
-    placed: string
-    placedStop: string
-    filled: string
     errors: {
       invalidQty: string
       invalidPrice: string
@@ -281,6 +278,35 @@ interface IComponents {
       exitsNotOpening: string
       invalidStopLoss: string
       invalidTakeProfit: string
+    }
+  }
+  orderConfirm: {
+    title: string
+    closePosition: string
+    limitPrice: string
+    triggerPrice: string
+    estimatedPrice: string
+    estimatedFee: string
+    liquidationPrice: string
+    yes: string
+    confirmBuy: string
+    confirmSell: string
+    cancel: string
+  }
+  notifications: {
+    title: string
+    dismiss: string
+    placed: {
+      limit: string
+      stop: string
+      buy: string
+      sell: string
+    }
+    filled: {
+      order: string
+      stop: string
+      buy: string
+      sell: string
     }
   }
   account: {

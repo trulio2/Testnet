@@ -349,9 +349,6 @@ export const pt: ITranslations = {
         'Saldo disponível em {quote} insuficiente para {leverage}x. Adicione fundos ou reduza a posição.',
       buy: 'Comprar / Long',
       sell: 'Vender / Short',
-      placed: 'Ordem limite enviada.',
-      placedStop: 'Ordem stop enviada.',
-      filled: 'Executado {qty} a {price}.',
       errors: {
         invalidQty: 'Informe uma quantidade válida.',
         invalidPrice: 'Informe um preço válido.',
@@ -372,6 +369,35 @@ export const pt: ITranslations = {
           'O stop loss deve ficar abaixo do preço de entrada em uma compra, e acima em uma venda.',
         invalidTakeProfit:
           'O take profit deve ficar acima do preço de entrada em uma compra, e abaixo em uma venda.'
+      }
+    },
+    orderConfirm: {
+      title: 'Confirmar ordem',
+      closePosition: 'Fechar posição',
+      limitPrice: 'Preço limite',
+      triggerPrice: 'Preço de disparo',
+      estimatedPrice: 'Preço estimado de execução',
+      estimatedFee: 'Taxa estimada',
+      liquidationPrice: 'Preço de liq. estimado',
+      yes: 'Sim',
+      confirmBuy: 'Confirmar compra',
+      confirmSell: 'Confirmar venda',
+      cancel: 'Cancelar'
+    },
+    notifications: {
+      title: 'Notificações de ordens',
+      dismiss: 'Dispensar',
+      placed: {
+        limit: 'Ordem limite enviada',
+        stop: 'Ordem stop enviada',
+        buy: 'Comprar {qty} {base} a {price} {quote}',
+        sell: 'Vender {qty} {base} a {price} {quote}'
+      },
+      filled: {
+        order: 'Ordem executada',
+        stop: 'Ordem stop executada',
+        buy: 'Comprou {qty} {base} a {price} {quote}',
+        sell: 'Vendeu {qty} {base} a {price} {quote}'
       }
     },
     account: {

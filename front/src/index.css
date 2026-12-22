@@ -401,6 +401,93 @@ h1.accent {
   margin: 16px 0;
 }
 
+.notifications {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(340px, calc(100vw - 32px));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--dash-border-strong);
+  border-left: 3px solid var(--dash-green);
+  border-radius: 6px;
+  background: var(--dash-panel-strong);
+  box-shadow: var(--shadow);
+  color: var(--dash-text);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  animation: notification-in 180ms ease-out;
+}
+
+.notification-sell {
+  border-left-color: var(--dash-red);
+}
+
+.notification p {
+  margin: 0;
+}
+
+.notification small {
+  color: var(--dash-muted);
+  font-size: 12px;
+}
+
+.notification .pnl-up {
+  color: var(--dash-green);
+}
+
+.notification .pnl-down {
+  color: var(--dash-red);
+}
+
+.notification button {
+  align-self: flex-start;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dash-muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.notification button:hover {
+  color: var(--dash-text);
+}
+
+.notification button:focus-visible {
+  outline: 2px solid var(--dash-cyan);
+}
+
+@keyframes notification-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notification {
+    animation: none;
+  }
+}
+
 .simulation-dialog {
   width: min(520px, calc(100vw - 32px));
   max-height: min(85vh, 720px);

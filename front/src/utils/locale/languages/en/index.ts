@@ -339,9 +339,6 @@ export const en: ITranslations = {
         'Not enough available {quote} for {leverage}x. Add funds or reduce your position.',
       buy: 'Buy / Long',
       sell: 'Sell / Short',
-      placed: 'Limit order placed.',
-      placedStop: 'Stop order placed.',
-      filled: 'Filled {qty} at {price}.',
       errors: {
         invalidQty: 'Enter a valid size.',
         invalidPrice: 'Enter a valid price.',
@@ -361,6 +358,35 @@ export const en: ITranslations = {
           'The stop loss has to be below the entry price for a buy, and above it for a sell.',
         invalidTakeProfit:
           'The take profit has to be above the entry price for a buy, and below it for a sell.'
+      }
+    },
+    orderConfirm: {
+      title: 'Confirm order',
+      closePosition: 'Close position',
+      limitPrice: 'Limit price',
+      triggerPrice: 'Trigger price',
+      estimatedPrice: 'Estimated fill price',
+      estimatedFee: 'Estimated fee',
+      liquidationPrice: 'Estimated liq. price',
+      yes: 'Yes',
+      confirmBuy: 'Confirm buy',
+      confirmSell: 'Confirm sell',
+      cancel: 'Cancel'
+    },
+    notifications: {
+      title: 'Order notifications',
+      dismiss: 'Dismiss',
+      placed: {
+        limit: 'Limit order placed',
+        stop: 'Stop order placed',
+        buy: 'Buy {qty} {base} at {price} {quote}',
+        sell: 'Sell {qty} {base} at {price} {quote}'
+      },
+      filled: {
+        order: 'Order filled',
+        stop: 'Stop order filled',
+        buy: 'Bought {qty} {base} at {price} {quote}',
+        sell: 'Sold {qty} {base} at {price} {quote}'
       }
     },
     account: {

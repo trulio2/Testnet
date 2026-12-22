@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom'
 import {
   LiquidationNotices,
   Navbar,
+  Notifications,
   SessionNotice,
   SimulationDialog
 } from '@/components'
@@ -29,6 +30,7 @@ function RootLayout() {
       <main>
         <Outlet />
       </main>
+      <Notifications />
     </>
   )
 }

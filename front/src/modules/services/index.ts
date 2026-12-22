@@ -52,6 +52,11 @@ import {
   useSymbols,
   useTicker
 } from './market'
+import {
+  NotificationsService,
+  useIsPageHidden,
+  useNotifications
+} from './notifications'
 import { SessionService, useSessionStatus } from './session'
 import {
   TradingService,
@@ -66,6 +71,8 @@ import {
   useMarkPrice,
   useOpenOrders,
   useOrderDraft,
+  useOrderPreview,
+  useOrderRejectionLabel,
   useOrderTypeLabel,
   usePosition,
   usePositions,
@@ -100,6 +107,7 @@ export {
   LocaleService,
   MarketRepository,
   MarketService,
+  NotificationsService,
   SessionService,
   TradingService,
   useAccountSummary,
@@ -116,6 +124,7 @@ export {
   useHistoryConfig,
   useHistoryLoad,
   useHistorySelection,
+  useIsPageHidden,
   useIsPaused,
   useIndicatorActions,
   useIndicatorComputations,
@@ -133,9 +142,12 @@ export {
   useLastPrice,
   useLocale,
   useMarkPrice,
+  useNotifications,
   useOpenOrders,
   useOrderBook,
   useOrderDraft,
+  useOrderPreview,
+  useOrderRejectionLabel,
   useOrderTypeLabel,
   usePosition,
   usePositions,

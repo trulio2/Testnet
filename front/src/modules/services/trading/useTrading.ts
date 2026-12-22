@@ -7,6 +7,7 @@ import {
   type ITradingService,
   type Order,
   type OrderDraft,
+  type OrderRejection,
   type OrderRequest,
   SERVICES,
   type SymbolId,
@@ -27,6 +28,7 @@ import {
   toFeePercentInput
 } from '@/utils'
 import useLocale from '../locale/useLocale'
+import { useSymbol } from '../market/useMarket'
 
 const MONEY_DECIMALS = 2
 
@@ -36,9 +38,10 @@ const tradingService = IoC.getOrCreateInstance<ITradingService>(
 const marketService = IoC.getOrCreateInstance<IMarketService>(SERVICES.MARKET)
 
 const tradingActions = {
+  checkOrder: (request: OrderRequest) =>
+    tradingService.readOrderPreview(request),
   placeOrder: (request: OrderRequest) => tradingService.placeOrder(request),
   cancelOrder: (orderId: number) => tradingService.cancelOrder(orderId),
-  closePosition: (symbol: SymbolId) => tradingService.closePosition(symbol),
   resetAccount: () => tradingService.resetAccount(),
   dismissLiquidationNotices: () => tradingService.dismissLiquidationNotices(),
   retrySimulation: () => tradingService.retrySimulation(),
@@ -46,7 +49,8 @@ const tradingActions = {
   dismissSimulation: () => tradingService.dismissSimulation(),
   setTradeMode: (symbol: SymbolId, mode: TradeMarket) =>
     tradingService.setTradeMode(symbol, mode),
-  sellSpotHolding: (symbol: SymbolId) => tradingService.sellSpotHolding(symbol),
+  getClosingRequest: (symbol: SymbolId, market: TradeMarket) =>
+    tradingService.readClosingRequest(symbol, market),
   setLeverage: (symbol: SymbolId, leverage: number) =>
     tradingService.setLeverage(symbol, leverage),
   setFeeRates: (symbol: SymbolId, rates: FeeRates) =>
@@ -177,6 +181,24 @@ export function useOrderTypeLabel() {
     },
     [t]
   )
+}
+
+export function useOrderPreview(request: OrderRequest) {
+  return tradingService.getOrderPreview(request)
+}
+
+export function useOrderRejectionLabel(symbol: SymbolId) {
+  const { t } = useLocale()
+  const { config, formatQty } = useSymbol(symbol)
+  const { availableQty } = tradingService.getSpotHolding(symbol)
+
+  return (reason: OrderRejection) =>
+    t(`components.orderForm.errors.${reason}`, {
+      min: config.minNotional,
+      quote: config.quote,
+      base: config.base,
+      available: formatQty(availableQty)
+    })
 }
 
 // Newest first by time: catch-up can add older fills after newer ones.

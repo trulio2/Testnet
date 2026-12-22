@@ -13,6 +13,7 @@ import type {
   MarkPrices,
   Order,
   OrderBook,
+  OrderPreview,
   OrderBookLevel,
   OrderRejection,
   OrderResult,
@@ -816,6 +817,35 @@ export function submitOrder(
 
 // Fills a spot trade at a price and time from the past, under the same limits as one
 // placed now. For what a strategy would have done while the page was closed.
+// Tries the order out on a copy, so it says exactly what placing it would.
+export function previewOrder(
+  account: TradingAccount,
+  submission: OrderSubmission
+): OrderPreview {
+  const result = submitOrder(account, submission)
+
+  if (!result.ok) return result
+
+  const { fill } = result
+  const order = (fill ?? result.order) as Fill | Order
+  const { market, price, qty, symbol } = order
+  const value = qty * price
+  const { maker, taker } = account.feeRates[symbol]
+
+  return {
+    ok: true,
+    qty,
+    price,
+    value,
+    fee: fill ? fill.fee : value * (order.isStop ? taker : maker),
+    isImmediate: fill !== undefined,
+    liquidationPrice:
+      fill && market === 'margin'
+        ? getLiquidationPrice(result.account, symbol, submission.marks)
+        : undefined
+  }
+}
+
 export function fillSpotAt(
   account: TradingAccount,
   { symbol, side, qty, price, time }: PastSpotTrade,

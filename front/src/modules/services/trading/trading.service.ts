@@ -12,7 +12,10 @@ import type {
   MarkPrices,
   Order,
   OrderDraft,
+  OrderEvent,
+  OrderPreview,
   OrderRequest,
+  OrderSubmission,
   PastSpotTrade,
   PlaceOrderResult,
   Position,
@@ -51,6 +54,7 @@ import {
   isSymbolExposed,
   liquidateIfBreached,
   matchRestingOrders,
+  previewOrder,
   submitOrder
 } from './trading.engine'
 import { simulationStore } from './simulation.store'
@@ -86,6 +90,7 @@ export default class TradingService implements ITradingService {
   private retryTimer: ReturnType<typeof setTimeout> | null = null
   private resumeTimer: ReturnType<typeof setTimeout> | null = null
   private resetListeners = new Set<() => void>()
+  private orderListeners = new Set<(event: OrderEvent) => void>()
   // Applied but not saved yet, because saving is throttled.
   private unsavedTimes: Partial<ProcessedTimes> = {}
 
@@ -239,24 +244,33 @@ export default class TradingService implements ITradingService {
       .map(({ id }) => getSpotHoldingView(account, id, marks))
   }
 
-  // Everything not already set aside for an open spot sell.
-  public sellSpotHolding(symbol: SymbolId): PlaceOrderResult {
-    const { account } = tradingStore.getState()
-    const { availableQty } = getSpotHoldingView(
-      account,
-      symbol,
-      this.getLatestMarkPrices()
-    )
+  // Everything held in spot that isn't set aside for an open sell, or the whole
+  // position. Null when there is none.
+  public readClosingRequest(
+    symbol: SymbolId,
+    market: TradeMarket
+  ): OrderRequest | null {
+    if (market === 'spot') {
+      const { sellable } = this.readSpotFunds(symbol)
 
-    if (availableQty <= 0) return { ok: true }
+      return sellable > 0
+        ? { symbol, side: 'sell', type: 'market', market, qty: sellable }
+        : null
+    }
 
-    return this.placeOrder({
-      symbol,
-      side: 'sell',
-      type: 'market',
-      market: 'spot',
-      qty: availableQty
-    })
+    const position = tradingStore.getState().account.positions[symbol]
+
+    return position
+      ? {
+          symbol,
+          side: position.qty > 0 ? 'sell' : 'buy',
+          type: 'market',
+          market,
+          qty: Math.abs(position.qty),
+          // It may be gone by the time this is confirmed.
+          isReduceOnly: true
+        }
+      : null
   }
 
   public getTradeMode(symbol: SymbolId): TradeMarket {
@@ -400,6 +414,14 @@ export default class TradingService implements ITradingService {
 
     setAccount(result.account)
 
+    // Not worth interrupting for when it's catching up on what was missed.
+    if (
+      result.fill &&
+      this.marketService.getMarketTime() - trade.time < MINUTE_MS
+    ) {
+      this.announce({ kind: 'filled', fill: result.fill })
+    }
+
     return { ok: true, fill: result.fill }
   }
 
@@ -427,22 +449,47 @@ export default class TradingService implements ITradingService {
     })
   }
 
+  public subscribeOrders(listener: (event: OrderEvent) => void): () => void {
+    this.orderListeners.add(listener)
+
+    return () => {
+      this.orderListeners.delete(listener)
+    }
+  }
+
+  // Follows the account and prices, for as long as it's on screen.
+  public getOrderPreview(request: OrderRequest): OrderPreview {
+    tradingStore((state) => state.account)
+    this.getMarkPrices()
+
+    return this.readOrderPreview(request)
+  }
+
+  public readOrderPreview(request: OrderRequest): OrderPreview {
+    if (!this.canTrade(request.symbol)) {
+      return { ok: false, reason: 'marketUnavailable' }
+    }
+
+    return previewOrder(
+      tradingStore.getState().account,
+      this.createSubmission(request)
+    )
+  }
+
   public placeOrder(request: OrderRequest): PlaceOrderResult {
     if (!this.canTrade(request.symbol)) {
       return { ok: false, reason: 'marketUnavailable' }
     }
 
     const { account, setAccount } = tradingStore.getState()
-    const result = submitOrder(account, {
-      request,
-      book: this.marketService.getLatestBook(request.symbol),
-      marks: this.getLatestMarkPrices(),
-      time: this.marketService.getMarketTime()
-    })
+    const result = submitOrder(account, this.createSubmission(request))
 
     if (!result.ok) return result
 
     setAccount(result.account)
+
+    if (result.fill) this.announce({ kind: 'filled', fill: result.fill })
+    if (result.order) this.announce({ kind: 'placed', order: result.order })
 
     return { ok: true, fill: result.fill, order: result.order }
   }
@@ -451,19 +498,6 @@ export default class TradingService implements ITradingService {
     const { account, setAccount } = tradingStore.getState()
 
     setAccount(cancelOpenOrder(account, orderId))
-  }
-
-  public closePosition(symbol: SymbolId): PlaceOrderResult {
-    const position = tradingStore.getState().account.positions[symbol]
-
-    if (!position) return { ok: true }
-
-    return this.placeOrder({
-      symbol,
-      side: position.qty > 0 ? 'sell' : 'buy',
-      type: 'market',
-      qty: Math.abs(position.qty)
-    })
   }
 
   // Fee rates are a preference rather than account state, so a reset keeps them.
@@ -475,6 +509,19 @@ export default class TradingService implements ITradingService {
       feeRates: account.feeRates
     })
     this.resetListeners.forEach((listener) => listener())
+  }
+
+  private createSubmission(request: OrderRequest): OrderSubmission {
+    return {
+      request,
+      book: this.marketService.getLatestBook(request.symbol),
+      marks: this.getLatestMarkPrices(),
+      time: this.marketService.getMarketTime()
+    }
+  }
+
+  private announce(event: OrderEvent): void {
+    this.orderListeners.forEach((listener) => listener(event))
   }
 
   // Trading stays paused from here until the gap is replayed, or two paths could
@@ -812,7 +859,14 @@ export default class TradingService implements ITradingService {
       this.marketService.getLatestBook(symbol)
     )
 
-    if (next !== account) setAccount(next)
+    if (next === account) return
+
+    setAccount(next)
+    // Newest first in the account.
+    next.fills
+      .filter(({ id }) => id >= account.nextId)
+      .reverse()
+      .forEach((fill) => this.announce({ kind: 'filled', fill }))
   }
 
   private getMarkPrices(): MarkPrices {
