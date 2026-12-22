@@ -304,9 +304,17 @@ export const en: ITranslations = {
       type: 'Order type',
       market: 'Market',
       limit: 'Limit',
+      stop: 'Stop',
       size: 'Size ({unit})',
       price: 'Price ({unit})',
+      triggerPrice: 'Trigger price ({unit})',
       marketNote: 'Fills now at the best available price.',
+      stopNote:
+        'Waits for this price, then fills at market. To sell, set it below the current price. To buy, above.',
+      reduceOnly: 'Reduce only: never opens a position',
+      stopLoss: 'Stop loss',
+      takeProfit: 'Take profit',
+      optional: 'Optional',
       paused:
         'Paused until the time you were away can be checked. This is retried every 30 seconds.',
       mode: 'Mode',
@@ -325,6 +333,7 @@ export const en: ITranslations = {
       buy: 'Buy / Long',
       sell: 'Sell / Short',
       placed: 'Limit order placed.',
+      placedStop: 'Stop order placed.',
       filled: 'Filled {qty} at {price}.',
       errors: {
         invalidQty: 'Enter a valid size.',
@@ -335,7 +344,16 @@ export const en: ITranslations = {
         insufficientFunds:
           'Not enough available {quote}. Add funds in your wallet.',
         insufficientSpotBalance: 'You can only sell up to {available} {base}.',
-        marketUnavailable: 'Market data is unavailable right now.'
+        marketUnavailable: 'Market data is unavailable right now.',
+        stopWrongSide:
+          'A stop to sell has to be below the current price, and a stop to buy above it.',
+        nothingToReduce: 'There is no position for this order to reduce.',
+        exitsNotOpening:
+          "This order only closes your position, so it can't have a stop loss or take profit.",
+        invalidStopLoss:
+          'The stop loss has to be below the entry price for a buy, and above it for a sell.',
+        invalidTakeProfit:
+          'The take profit has to be above the entry price for a buy, and below it for a sell.'
       }
     },
     account: {
@@ -481,6 +499,8 @@ export const en: ITranslations = {
       notChecked: 'Not checked yet: {waiting}.',
       nothingHappened: 'No orders filled and nothing was liquidated.',
       fill: '{market} {side} of {qty} {base} on {symbol} filled at {price} {quote}.',
+      stopFill:
+        'Stop reached: {market} {side} of {qty} {base} on {symbol} filled at {price} {quote}.',
       cancelled: 'Open orders cancelled: {count}.',
       estimated:
         'Timing estimated: detailed market data is no longer available.',
@@ -504,6 +524,14 @@ export const en: ITranslations = {
       spotEmpty: 'No spot holdings.',
       margin: 'Margin',
       market: 'Market',
+      type: 'Type',
+      types: {
+        limit: 'Limit',
+        stop: 'Stop',
+        stopLoss: 'Stop loss',
+        takeProfit: 'Take profit'
+      },
+      reduceOnly: 'Reduce only',
       balance: 'Balance',
       available: 'Available',
       avgCost: 'Avg. cost',

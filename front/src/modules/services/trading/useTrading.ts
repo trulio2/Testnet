@@ -1,10 +1,11 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import IoC from '@/modules/ioc'
 import {
   type Currency,
   type FeeRates,
   type IMarketService,
   type ITradingService,
+  type Order,
   type OrderDraft,
   type OrderRequest,
   SERVICES,
@@ -154,6 +155,27 @@ export function useSymbolOrders(symbol: SymbolId) {
   return useMemo(
     () => orders.filter((order) => order.symbol === symbol),
     [orders, symbol]
+  )
+}
+
+// Orders attached to a position say what they're for, and the rest how they fill.
+export function useOrderTypeLabel() {
+  const { t } = useLocale()
+
+  return useCallback(
+    ({ isStop, exitGroup }: Order) => {
+      const type =
+        exitGroup === undefined
+          ? isStop
+            ? 'stop'
+            : 'limit'
+          : isStop
+            ? 'stopLoss'
+            : 'takeProfit'
+
+      return t(`components.ordersPanel.types.${type}`)
+    },
+    [t]
   )
 }
 

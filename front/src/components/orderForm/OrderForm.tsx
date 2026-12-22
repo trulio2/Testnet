@@ -9,15 +9,17 @@ import {
   useMarkPrice,
   useMoneyFormat,
   useOrderDraft,
+  usePosition,
   useSpendable,
   useSpotHolding,
   useSymbol,
   useTradeMode,
   useTradingActions
 } from '@/modules/services'
-import type { OrderType, SymbolId, TradeSide } from '@/types'
+import type { OrderDraft, OrderType, SymbolId, TradeSide } from '@/types'
 
-const ORDER_TYPES: OrderType[] = ['market', 'limit']
+const ORDER_TYPES: OrderType[] = ['market', 'limit', 'stop']
+const EXIT_FIELDS = ['stopLoss', 'takeProfit'] as const
 
 interface Feedback {
   isError: boolean
@@ -37,17 +39,21 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
   const tradeMode = useTradeMode(symbol)
   const spendable = useSpendable(config.quote)
   const spotHolding = useSpotHolding(symbol)
+  const position = usePosition(symbol)
   const { placeOrder, setLeverage, setTradeMode, updateOrderDraft } =
     useTradingActions()
   const [feedback, setFeedback] = useState<Feedback | null>(null)
 
-  const isLimit = draft.type === 'limit'
+  const isMarket = draft.type === 'market'
+  const isStop = draft.type === 'stop'
   const qty = parseDecimal(draft.qty)
-  const referencePrice = isLimit ? parseDecimal(draft.price) : markPrice
+  const referencePrice = isMarket ? markPrice : parseDecimal(draft.price)
   const orderValue = referencePrice === undefined ? NaN : qty * referencePrice
   const isPaused = useIsPaused(symbol)
   const isLive = status === 'live' && !isPaused
   const isSpot = tradeMode === 'spot'
+  const isReduceOnly = !isSpot && draft.isReduceOnly
+  const hasExits = !isSpot && !isReduceOnly
   const buyingPower = Math.max(availableMargin, 0) * leverage
 
   const selectLeverage = (option: number) => {
@@ -73,14 +79,37 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
     setFeedback(null)
   }
 
+  // A stop is mostly used to protect what's open, so it starts out that way. Its
+  // price means something else than a limit price, so neither carries over.
   const selectType = (type: OrderType) => {
-    const price =
-      type === 'limit' && !draft.price && markPrice !== undefined
-        ? markPrice.toFixed(config.priceDecimals)
-        : draft.price
+    if (type === draft.type) return
 
-    updateOrderDraft(symbol, { type, price })
+    const changes: Partial<OrderDraft> = { type }
+
+    if (type === 'stop') {
+      changes.price = ''
+      changes.isReduceOnly = position !== undefined
+
+      if (!isSpot && !draft.qty && position) {
+        changes.qty = String(Math.abs(position.qty))
+      }
+    } else if (isStop) {
+      changes.price = ''
+      changes.isReduceOnly = false
+    }
+
+    const price = changes.price ?? draft.price
+
+    if (type === 'limit' && !price && markPrice !== undefined) {
+      changes.price = markPrice.toFixed(config.priceDecimals)
+    }
+
+    updateOrderDraft(symbol, changes)
+    setFeedback(null)
   }
+
+  const parseOptional = (value: string) =>
+    value.trim() ? parseDecimal(value) : undefined
 
   const submit = (side: TradeSide) => {
     const result = placeOrder({
@@ -89,8 +118,20 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
       type: draft.type,
       market: tradeMode,
       qty,
-      price: isLimit ? parseDecimal(draft.price) : undefined
+      price: isMarket ? undefined : parseDecimal(draft.price),
+      isReduceOnly,
+      exits: hasExits
+        ? {
+            stopLoss: parseOptional(draft.stopLoss),
+            takeProfit: parseOptional(draft.takeProfit)
+          }
+        : undefined
     })
+
+    // They belong to that order: left in, they'd be refused when closing it.
+    if (result.ok && hasExits) {
+      updateOrderDraft(symbol, { stopLoss: '', takeProfit: '' })
+    }
 
     if (!result.ok) {
       setFeedback({
@@ -111,7 +152,10 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
         })
       })
     } else {
-      setFeedback({ isError: false, text: t('components.orderForm.placed') })
+      setFeedback({
+        isError: false,
+        text: t(`components.orderForm.${isStop ? 'placedStop' : 'placed'}`)
+      })
     }
   }
 
@@ -181,10 +225,12 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
           />
         </label>
 
-        {isLimit ? (
+        {!isMarket && (
           <label className="order-field">
             <span>
-              {t('components.orderForm.price', { unit: config.quote })}
+              {t(`components.orderForm.${isStop ? 'triggerPrice' : 'price'}`, {
+                unit: config.quote
+              })}
             </span>
             <input
               inputMode="decimal"
@@ -195,10 +241,44 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
               }
             />
           </label>
-        ) : (
+        )}
+
+        {(isMarket || isStop) && (
           <p className="order-market-note">
-            {t('components.orderForm.marketNote')}
+            {t(`components.orderForm.${isStop ? 'stopNote' : 'marketNote'}`)}
           </p>
+        )}
+
+        {hasExits && (
+          <div className="order-exits">
+            {EXIT_FIELDS.map((field) => (
+              <label key={field} className="order-field">
+                <span>{t(`components.orderForm.${field}`)}</span>
+                <input
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder={t('components.orderForm.optional')}
+                  value={draft[field]}
+                  onChange={(event) =>
+                    updateOrderDraft(symbol, { [field]: event.target.value })
+                  }
+                />
+              </label>
+            ))}
+          </div>
+        )}
+
+        {!isSpot && (
+          <label className="order-check">
+            <input
+              type="checkbox"
+              checked={draft.isReduceOnly}
+              onChange={(event) =>
+                updateOrderDraft(symbol, { isReduceOnly: event.target.checked })
+              }
+            />
+            {t('components.orderForm.reduceOnly')}
+          </label>
         )}
 
         <dl className="order-preview">
@@ -228,7 +308,7 @@ export default function OrderForm({ symbol }: { symbol: SymbolId }) {
               <dt>{t('components.orderForm.margin')}</dt>
               <dd>
                 {Number.isFinite(orderValue)
-                  ? `${formatMoney(orderValue / leverage)} ${config.quote}`
+                  ? `${formatMoney(isReduceOnly ? 0 : orderValue / leverage)} ${config.quote}`
                   : '—'}
               </dd>
               <dt>{t('components.orderForm.buyingPower')}</dt>

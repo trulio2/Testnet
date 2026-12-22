@@ -234,9 +234,16 @@ interface IComponents {
     type: string
     market: string
     limit: string
+    stop: string
     size: string
     price: string
+    triggerPrice: string
     marketNote: string
+    stopNote: string
+    reduceOnly: string
+    stopLoss: string
+    takeProfit: string
+    optional: string
     paused: string
     mode: string
     spot: string
@@ -253,6 +260,7 @@ interface IComponents {
     buy: string
     sell: string
     placed: string
+    placedStop: string
     filled: string
     errors: {
       invalidQty: string
@@ -262,6 +270,11 @@ interface IComponents {
       insufficientFunds: string
       insufficientSpotBalance: string
       marketUnavailable: string
+      stopWrongSide: string
+      nothingToReduce: string
+      exitsNotOpening: string
+      invalidStopLoss: string
+      invalidTakeProfit: string
     }
   }
   account: {
@@ -384,6 +397,7 @@ interface IComponents {
     notChecked: string
     nothingHappened: string
     fill: string
+    stopFill: string
     cancelled: string
     estimated: string
     close: string
@@ -405,6 +419,14 @@ interface IComponents {
     spotEmpty: string
     margin: string
     market: string
+    type: string
+    types: {
+      limit: string
+      stop: string
+      stopLoss: string
+      takeProfit: string
+    }
+    reduceOnly: string
     balance: string
     available: string
     avgCost: string

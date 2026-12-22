@@ -196,7 +196,7 @@ export async function runSimulation({
       const result = applyPriceMove(
         current,
         symbol,
-        { from: path[index], to, time: candle.time * 1000 },
+        { from: path[index], to, time: candle.time * 1000, isPath: true },
         getMarks()
       )
 

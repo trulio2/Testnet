@@ -2,6 +2,7 @@ import type {
   AccountSummary,
   Currency,
   DepositResult,
+  ExitPrices,
   FeeRates,
   FeeRatesResult,
   Fill,
@@ -11,6 +12,7 @@ import type {
   Liquidity,
   MarkPrices,
   Order,
+  OrderBook,
   OrderBookLevel,
   OrderRejection,
   OrderResult,
@@ -271,7 +273,13 @@ function getSymbolMargin(
   let closableBySells = Math.max(positionQty, 0)
 
   for (const order of orders) {
-    if (order.symbol !== symbol || order.market !== 'margin') continue
+    if (
+      order.symbol !== symbol ||
+      order.market !== 'margin' ||
+      order.isReduceOnly
+    ) {
+      continue
+    }
 
     if (order.side === 'buy') {
       const closing = Math.min(order.qty, closableByBuys)
@@ -309,9 +317,10 @@ function getSpotReservation(currency: Currency, account: TradingAccount) {
 
     if (SYMBOLS[order.symbol].quote !== currency) return total
 
-    const makerRate = Math.max(account.feeRates[order.symbol].maker, 0)
+    const rates = account.feeRates[order.symbol]
+    const rate = Math.max(order.isStop ? rates.taker : rates.maker, 0)
 
-    return total + order.qty * order.price * (1 + makerRate)
+    return total + order.qty * order.price * (1 + rate)
   }, 0)
 }
 
@@ -473,6 +482,7 @@ interface FillInput {
   liquidity: Liquidity
   time: number
   isLiquidation?: boolean
+  isStop?: boolean
 }
 
 // Never touches positions: a spot trade moves money between the symbol's quote
@@ -480,7 +490,7 @@ interface FillInput {
 // its own ledger entry, so each balance still adds up from its entries.
 function applySpotFill(
   account: TradingAccount,
-  { orderId, symbol, side, qty, price, liquidity, time }: FillInput
+  { orderId, symbol, side, qty, price, liquidity, time, isStop }: FillInput
 ): { account: TradingAccount; fill: Fill } {
   const config = SYMBOLS[symbol]
   const baseCurrency = getBaseCurrency(symbol)
@@ -517,7 +527,8 @@ function applySpotFill(
     liquidity,
     fee,
     realizedPnl,
-    time
+    time,
+    ...(isStop ? { isStop } : {})
   }
   const type = side === 'buy' ? 'spotBuy' : 'spotSell'
   const { account: settledQuote } = appendLedgerEntry(
@@ -554,8 +565,17 @@ function applyFill(
   account: TradingAccount,
   input: FillInput
 ): { account: TradingAccount; fill: Fill } {
-  const { orderId, symbol, side, qty, price, liquidity, time, isLiquidation } =
-    input
+  const {
+    orderId,
+    symbol,
+    side,
+    qty,
+    price,
+    liquidity,
+    time,
+    isLiquidation,
+    isStop
+  } = input
   const config = SYMBOLS[symbol]
   const current = account.positions[symbol]
   const currentQty = current?.qty ?? 0
@@ -602,7 +622,8 @@ function applyFill(
     fee,
     realizedPnl,
     time,
-    ...(isLiquidation ? { isLiquidation } : {})
+    ...(isLiquidation ? { isLiquidation } : {}),
+    ...(isStop ? { isStop } : {})
   }
 
   const { account: settled } = appendLedgerEntry(
@@ -626,16 +647,87 @@ function applyFill(
   }
 }
 
+// How much of a position an order on this side could close.
+function getClosableQty(
+  account: TradingAccount,
+  symbol: SymbolId,
+  side: TradeSide
+) {
+  const positionQty = account.positions[symbol]?.qty ?? 0
+
+  return Math.max(side === 'sell' ? positionQty : -positionQty, 0)
+}
+
+// A stop loss has to be on the losing side of the entry and a take profit on the
+// winning side. An order that fills right away also needs its stop past the price
+// it could be closed at now, or the stop would go off at once.
+function getExitsRejection(
+  { side, price }: Order,
+  { stopLoss, takeProfit }: ExitPrices,
+  closePrice: number | undefined
+): OrderRejection | null {
+  const direction = side === 'buy' ? 1 : -1
+  const isBeyond = (exit: number, from: number, sign: number) =>
+    Number.isFinite(exit) && exit > 0 && sign * (exit - from) > 0
+
+  if (
+    stopLoss !== undefined &&
+    !(
+      isBeyond(stopLoss, price, -direction) &&
+      isBeyond(stopLoss, closePrice ?? price, -direction)
+    )
+  ) {
+    return 'invalidStopLoss'
+  }
+
+  return takeProfit !== undefined && !isBeyond(takeProfit, price, direction)
+    ? 'invalidTakeProfit'
+    : null
+}
+
+function roundExits(
+  { stopLoss, takeProfit }: ExitPrices,
+  decimals: number
+): ExitPrices | undefined {
+  if (stopLoss === undefined && takeProfit === undefined) return undefined
+
+  return {
+    ...(stopLoss === undefined
+      ? {}
+      : { stopLoss: roundToDecimals(stopLoss, decimals) }),
+    ...(takeProfit === undefined
+      ? {}
+      : { takeProfit: roundToDecimals(takeProfit, decimals) })
+  }
+}
+
 export function submitOrder(
   account: TradingAccount,
   { request, book, marks, time }: OrderSubmission
 ): OrderResult {
   const { symbol, side, type, market = 'margin' } = request
   const config = SYMBOLS[symbol]
-  const qty = roundToDecimals(request.qty, config.qtyDecimals)
+  const isMargin = market === 'margin'
+  const isReduceOnly = isMargin && request.isReduceOnly === true
+  const exits =
+    isMargin && !isReduceOnly
+      ? roundExits(request.exits ?? {}, config.priceDecimals)
+      : undefined
+  const closableQty = getClosableQty(account, symbol, side)
+  const requestedQty = roundToDecimals(request.qty, config.qtyDecimals)
 
-  if (!Number.isFinite(qty) || qty <= 0) {
+  if (!Number.isFinite(requestedQty) || requestedQty <= 0) {
     return { ok: false, reason: 'invalidQty' }
+  }
+
+  if (isReduceOnly && closableQty === 0) {
+    return { ok: false, reason: 'nothingToReduce' }
+  }
+
+  const qty = isReduceOnly ? Math.min(requestedQty, closableQty) : requestedQty
+
+  if (exits && qty <= closableQty) {
+    return { ok: false, reason: 'exitsNotOpening' }
   }
 
   const levels = side === 'buy' ? book?.asks : book?.bids
@@ -645,30 +737,36 @@ export function submitOrder(
     return { ok: false, reason: 'marketUnavailable' }
   }
 
-  const limitPrice =
-    type === 'limit'
-      ? roundToDecimals(request.price ?? NaN, config.priceDecimals)
-      : undefined
+  const isStop = type === 'stop'
+  const orderPrice =
+    type === 'market'
+      ? undefined
+      : roundToDecimals(request.price ?? NaN, config.priceDecimals)
 
   if (
-    type === 'limit' &&
-    (limitPrice === undefined ||
-      !Number.isFinite(limitPrice) ||
-      limitPrice <= 0)
+    orderPrice !== undefined &&
+    (!Number.isFinite(orderPrice) || orderPrice <= 0)
   ) {
     return { ok: false, reason: 'invalidPrice' }
   }
 
+  // For a limit order this means it can fill now. A stop waits for the market to
+  // get worse, so it has to be on the side a limit order would fill from.
   const crossesBook =
-    limitPrice !== undefined &&
-    (side === 'buy' ? limitPrice >= best : limitPrice <= best)
-  const isTaker = type === 'market' || crossesBook
+    orderPrice !== undefined &&
+    (side === 'buy' ? orderPrice >= best : orderPrice <= best)
+
+  if (isStop && (!crossesBook || orderPrice === best)) {
+    return { ok: false, reason: 'stopWrongSide' }
+  }
+
+  const isImmediate = type === 'market' || (crossesBook && !isStop)
   const referencePrice =
-    type === 'market'
+    orderPrice === undefined
       ? (getBookFillPrice(levels, qty) as number)
-      : crossesBook
+      : isImmediate
         ? best
-        : (limitPrice as number)
+        : orderPrice
 
   const order: Order = {
     id: account.nextId,
@@ -677,20 +775,32 @@ export function submitOrder(
     side,
     qty,
     price: referencePrice,
-    createdAt: time
+    createdAt: time,
+    ...(isStop ? { isStop } : {}),
+    ...(isReduceOnly ? { isReduceOnly } : {}),
+    ...(exits ? { exits } : {})
   }
   const fee =
-    qty * referencePrice * account.feeRates[symbol][isTaker ? 'taker' : 'maker']
+    qty *
+    referencePrice *
+    account.feeRates[symbol][isImmediate || isStop ? 'taker' : 'maker']
+  const closingLevels = side === 'buy' ? book?.bids : book?.asks
   const rejection =
-    market === 'spot'
-      ? getSpotRejection(account, order, fee, marks)
-      : getMarginRejection(account, order, fee, marks)
+    (exits &&
+      getExitsRejection(
+        order,
+        exits,
+        isImmediate ? closingLevels?.[0]?.price : undefined
+      )) ||
+    (isMargin
+      ? getMarginRejection(account, order, fee, marks)
+      : getSpotRejection(account, order, fee, marks))
 
   if (rejection) return { ok: false, reason: rejection }
 
   const withId = { ...account, nextId: account.nextId + 1 }
 
-  if (isTaker) {
+  if (isImmediate) {
     const { account: filled, fill } = fillOrder(withId, order, 'taker', time)
 
     return { ok: true, account: filled, fill }
@@ -716,12 +826,166 @@ function fillOrder(
     qty: order.qty,
     price: order.price,
     liquidity,
-    time
+    time,
+    isStop: order.isStop
   }
 
-  return order.market === 'spot'
-    ? applySpotFill(account, input)
-    : applyFill(account, input)
+  if (order.market === 'spot') return applySpotFill(account, input)
+
+  const { account: filled, fill } = applyFill(account, input)
+  const settled = placeExits(dropSpentExits(filled, order), order, fill)
+
+  return {
+    fill,
+    account: order.isStop
+      ? coverLoss(settled, SYMBOLS[order.symbol].quote, time)
+      : settled
+  }
+}
+
+// A stop loss and take profit cancel each other, and a reduce-only order has
+// nothing left to do once its position is closed or turned around.
+function dropSpentExits(
+  account: TradingAccount,
+  { symbol, exitGroup }: Order
+): TradingAccount {
+  return {
+    ...account,
+    openOrders: account.openOrders.filter(
+      (other) =>
+        (exitGroup === undefined || other.exitGroup !== exitGroup) &&
+        (!other.isReduceOnly ||
+          other.symbol !== symbol ||
+          getClosableQty(account, symbol, other.side) > 0)
+    )
+  }
+}
+
+// Covers only what the order added, so exits never close more than it opened. A
+// jump can fill a stop order past its own take profit, which then closes at the
+// price it was filled at.
+function placeExits(
+  account: TradingAccount,
+  { id, symbol, side, exits }: Order,
+  { qty: filledQty, price, time }: Fill
+): TradingAccount {
+  const exitSide = side === 'buy' ? 'sell' : 'buy'
+  const qty = Math.min(filledQty, getClosableQty(account, symbol, exitSide))
+
+  if (!exits || qty === 0) return account
+
+  const { stopLoss, takeProfit } = exits
+  const base = {
+    market: 'margin' as const,
+    symbol,
+    side: exitSide as TradeSide,
+    qty,
+    createdAt: time,
+    isReduceOnly: true,
+    exitGroup: id
+  }
+  const placed: Order[] = []
+
+  if (stopLoss !== undefined) {
+    placed.push({
+      ...base,
+      id: account.nextId,
+      price: stopLoss,
+      isStop: true
+    })
+  }
+
+  if (takeProfit !== undefined) {
+    placed.push({
+      ...base,
+      id: account.nextId + placed.length,
+      price:
+        side === 'buy'
+          ? Math.max(takeProfit, price)
+          : Math.min(takeProfit, price)
+    })
+  }
+
+  return {
+    ...account,
+    openOrders: [...account.openOrders, ...placed],
+    nextId: account.nextId + placed.length
+  }
+}
+
+// A jump past the point where the balance runs out would leave it negative, so it
+// stops at zero and a ledger entry shows the loss that was covered. Positions still
+// open in the currency may make up for it, so those wait for liquidation instead.
+function coverLoss(
+  account: TradingAccount,
+  currency: Currency,
+  time: number
+): TradingAccount {
+  const balance = account.balances[currency]
+  const hasPositions = Object.values(account.positions).some(
+    ({ symbol }) => SYMBOLS[symbol].quote === currency
+  )
+
+  return balance >= 0 || hasPositions
+    ? account
+    : appendLedgerEntry(account, {
+        type: 'lossCovered',
+        currency,
+        amount: -balance,
+        time
+      }).account
+}
+
+// Sets off an order the market reached. A reduce-only order closes no more than is
+// left of the position. A spot stop can fill above the price its money was set
+// aside at, so it buys what the balance still covers, which may be nothing.
+function executeOrder(
+  account: TradingAccount,
+  order: Order,
+  price: number,
+  time: number
+): { account: TradingAccount; fill?: Fill } {
+  const { symbol, side, market, isStop } = order
+  const liquidity: Liquidity = isStop ? 'taker' : 'maker'
+  const remaining = {
+    ...account,
+    openOrders: account.openOrders.filter(({ id }) => id !== order.id)
+  }
+  let qty = getExecutableQty(account, order)
+
+  if (isStop && market === 'spot' && side === 'buy') {
+    const { quote, qtyDecimals } = SYMBOLS[symbol]
+    const factor = 10 ** qtyDecimals
+    const free = account.balances[quote] - getSpotReservation(quote, remaining)
+    const unitCost = price * (1 + Math.max(account.feeRates[symbol].taker, 0))
+    // Tidied first, or float noise would cost a whole step.
+    const steps = roundToDecimals((free / unitCost) * factor, 6)
+
+    qty = Math.min(qty, Math.floor(steps) / factor)
+  }
+
+  return qty > 0
+    ? fillOrder(remaining, { ...order, qty, price }, liquidity, time)
+    : { account: remaining }
+}
+
+function getExecutableQty(account: TradingAccount, order: Order) {
+  return order.isReduceOnly
+    ? Math.min(order.qty, getClosableQty(account, order.symbol, order.side))
+    : order.qty
+}
+
+// Resting orders wait for a better price and stops for a worse one.
+function isOrderReached(
+  { side, price, isStop }: Order,
+  { low, high }: PriceCrossing
+) {
+  return (side === 'buy') !== (isStop === true) ? low <= price : high >= price
+}
+
+// Never better than the price that set it off.
+function getWorsePrice(side: TradeSide, prices: number[]) {
+  return side === 'buy' ? Math.max(...prices) : Math.min(...prices)
 }
 
 function getMarginRejection(
@@ -785,36 +1049,42 @@ function getSpotRejection(
     : null
 }
 
-// Fills every resting order the market touched, oldest first, ignoring orders
-// placed at or after `placedBefore`. Returns the same account object when nothing
-// fills so callers can skip the store write.
+// Fills every open order the market touched, oldest first. Stops fill against the
+// book, or at the price that set them off if the book hasn't caught up with it.
+// Returns the same account object when nothing fills so callers can skip the store
+// write.
 export function matchRestingOrders(
   account: TradingAccount,
   symbol: SymbolId,
-  { low, high }: PriceCrossing,
-  time: number
+  crossing: PriceCrossing,
+  time: number,
+  book?: OrderBook
 ): TradingAccount {
   const matched = account.openOrders
     .filter(
-      (order) =>
-        order.symbol === symbol &&
-        (order.side === 'buy' ? low <= order.price : high >= order.price)
+      (order) => order.symbol === symbol && isOrderReached(order, crossing)
     )
     .sort((a, b) => a.id - b.id)
 
-  if (matched.length === 0) return account
+  return matched.reduce((result, order) => {
+    // An earlier fill can cancel this one.
+    if (!result.openOrders.some(({ id }) => id === order.id)) return result
 
-  const matchedIds = new Set(matched.map((order) => order.id))
+    const isBuy = order.side === 'buy'
+    const bookPrice = getBookFillPrice(
+      (isBuy ? book?.asks : book?.bids) ?? [],
+      getExecutableQty(result, order)
+    )
+    const price = order.isStop
+      ? getWorsePrice(order.side, [
+          order.price,
+          isBuy ? crossing.high : crossing.low,
+          bookPrice ?? order.price
+        ])
+      : order.price
 
-  return matched.reduce(
-    (result, order) => fillOrder(result, order, 'maker', time).account,
-    {
-      ...account,
-      openOrders: account.openOrders.filter(
-        (order) => !matchedIds.has(order.id)
-      )
-    }
-  )
+    return executeOrder(result, order, price, time).account
+  }, account)
 }
 
 // The price at which a position's currency runs out of margin: where equity meets
@@ -863,9 +1133,7 @@ function dependsOnCurrency(order: Order, currency: Currency) {
 }
 
 // Closes every position in the currency and cancels the orders that need its
-// balance, which may be gone. Spot holdings aren't collateral, so they stay. A jump
-// past the point where the balance runs out would leave it negative, so the balance
-// stops at zero and a ledger entry shows the loss that was covered.
+// balance, which may be gone. Spot holdings aren't collateral, so they stay.
 function liquidateCurrency(
   account: TradingAccount,
   symbol: SymbolId,
@@ -915,16 +1183,7 @@ function liquidateCurrency(
     })
   }
 
-  const balance = result.balances[quote]
-
-  if (balance < 0) {
-    result = appendLedgerEntry(result, {
-      type: 'lossCovered',
-      currency: quote,
-      amount: -balance,
-      time
-    }).account
-  }
+  result = coverLoss(result, quote, time)
 
   return {
     ...result,
@@ -986,7 +1245,7 @@ function isLiquidationActive(
 export function hasTriggerInRange(
   account: TradingAccount,
   symbol: SymbolId,
-  { low, high }: PriceCrossing,
+  crossing: PriceCrossing,
   before: number,
   marks: MarkPrices
 ) {
@@ -998,7 +1257,7 @@ export function hasTriggerInRange(
       (order) =>
         order.symbol === symbol &&
         order.createdAt < before &&
-        (order.side === 'buy' ? low <= order.price : high >= order.price)
+        isOrderReached(order, crossing)
     ) ||
     (position !== undefined &&
       liquidationPrice !== undefined &&
@@ -1006,13 +1265,13 @@ export function hasTriggerInRange(
       isLiquidationActive(
         position,
         liquidationPrice,
-        position.qty > 0 ? low : high
+        position.qty > 0 ? crossing.low : crossing.high
       ))
   )
 }
 
 // What the market reaches first on its way between two prices: the nearest of the
-// resting orders and the liquidation price. An order goes before a liquidation at
+// open orders and the liquidation price. An order goes before a liquidation at
 // the same price, then the oldest order first.
 function getNextTrigger(
   account: TradingAccount,
@@ -1028,7 +1287,7 @@ function getNextTrigger(
       (order) =>
         order.symbol === symbol &&
         order.createdAt <= time &&
-        (order.side === 'buy' ? to <= order.price : to >= order.price)
+        isOrderReached(order, { low: to, high: to })
     )
     .sort((a, b) => direction * (a.price - b.price) || a.id - b.id)
   const nextOrder = orders.at(0)
@@ -1051,7 +1310,8 @@ function getNextTrigger(
 // Applies everything a price move sets off, working it out again after each event
 // because a fill moves the liquidation price and a liquidation cancels orders. A
 // liquidation closes at its price, or at the starting price if that's already past
-// it.
+// it. A stop closes where the price landed, since nothing traded in between, unless
+// the move is a path that passed through its price.
 export function applyPriceMove(
   account: TradingAccount,
   symbol: SymbolId,
@@ -1068,26 +1328,33 @@ export function applyPriceMove(
 
     if (trigger.order) {
       const { order } = trigger
-      const { account: filled, fill } = fillOrder(
-        {
-          ...current,
-          openOrders: current.openOrders.filter(({ id }) => id !== order.id)
-        },
+      const price = order.isStop
+        ? getWorsePrice(order.side, [
+            order.price,
+            move.isPath ? move.from : move.to
+          ])
+        : order.price
+      const { account: next, fill } = executeOrder(
+        current,
         order,
-        'maker',
+        price,
         move.time
       )
 
-      current = filled
+      current = next
+
+      if (!fill) continue
+
       events.push({
         kind: 'fill',
         id: fill.id,
         symbol,
         market: order.market,
         side: order.side,
-        qty: order.qty,
-        price: order.price,
-        time: move.time
+        qty: fill.qty,
+        price: fill.price,
+        time: move.time,
+        ...(order.isStop ? { isStop: true } : {})
       })
       continue
     }

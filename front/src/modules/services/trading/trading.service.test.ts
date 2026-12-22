@@ -1081,3 +1081,83 @@ describe('spot', () => {
     expect(account().tradeMode.BTCUSD).toBe('margin')
   })
 })
+
+describe('stops', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    seed([])
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const account = () => tradingStore.getState().account
+  const book = (bid: number, ask: number): OrderBook => ({
+    bids: [{ price: bid, qty: 100 }],
+    asks: [{ price: ask, qty: 100 }]
+  })
+
+  it('protects a live position until one of its exits fills', async () => {
+    const { service, setBook, reconnect, sendTrade } = setup()
+
+    await reconnect()
+    setBook(book(99, 101))
+
+    const result = service.placeOrder({
+      symbol: 'BTCUSD',
+      side: 'buy',
+      type: 'market',
+      qty: 1,
+      exits: { stopLoss: 95, takeProfit: 120 }
+    })
+
+    expect(result.ok).toBe(true)
+    expect(account().openOrders).toHaveLength(2)
+
+    sendTrade(trade(31 * MINUTE, 96))
+    expect(account().positions.BTCUSD).toBeDefined()
+
+    setBook(book(94.5, 95.5))
+    sendTrade(trade(32 * MINUTE, 95))
+
+    expect(account().positions.BTCUSD).toBeUndefined()
+    expect(account().openOrders).toEqual([])
+    expect(account().fills[0]).toMatchObject({ price: 94.5, isStop: true })
+  })
+
+  it('cancels them when the position is closed by hand', async () => {
+    const { service, setBook, reconnect } = setup()
+
+    await reconnect()
+    setBook(book(99, 101))
+    service.placeOrder({
+      symbol: 'BTCUSD',
+      side: 'buy',
+      type: 'market',
+      qty: 1,
+      exits: { stopLoss: 95, takeProfit: 120 }
+    })
+    service.closePosition('BTCUSD')
+
+    expect(account().openOrders).toEqual([])
+  })
+
+  it('goes off while the page was closed', async () => {
+    const { reconnect } = setup({ BTCUSD: [[22 * MINUTE, 90]] })
+
+    seed(
+      [{ ...order(1, 10 * MINUTE), side: 'sell', isStop: true }],
+      20 * MINUTE
+    )
+    await reconnect()
+
+    expect(account().openOrders).toEqual([])
+    expect(account().fills[0]).toMatchObject({
+      price: 90,
+      liquidity: 'taker',
+      time: 22 * MINUTE
+    })
+    expect(run()?.events).toMatchObject([{ kind: 'fill', isStop: true }])
+  })
+})

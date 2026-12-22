@@ -6,7 +6,7 @@ import type {
   TradeSide
 } from './market.types'
 
-export type OrderType = 'market' | 'limit'
+export type OrderType = 'market' | 'limit' | 'stop'
 
 export type Liquidity = 'maker' | 'taker'
 
@@ -20,14 +20,28 @@ export type OrderRejection =
   | 'insufficientFunds'
   | 'insufficientSpotBalance'
   | 'marketUnavailable'
+  | 'stopWrongSide'
+  | 'nothingToReduce'
+  | 'exitsNotOpening'
+  | 'invalidStopLoss'
+  | 'invalidTakeProfit'
+
+export interface ExitPrices {
+  stopLoss?: number
+  takeProfit?: number
+}
 
 export interface OrderRequest {
   symbol: SymbolId
   side: TradeSide
   type: OrderType
   qty: number
+  // The limit price, or the price that sets off a stop.
   price?: number
   market?: TradeMarket
+  // These two only apply to margin orders.
+  isReduceOnly?: boolean
+  exits?: ExitPrices
 }
 
 export interface Order {
@@ -38,6 +52,14 @@ export interface Order {
   qty: number
   price: number
   createdAt: number
+  // Waits for the market to reach its price, then fills at market.
+  isStop?: boolean
+  // Can shrink a position but never open one, and goes when there's none to shrink.
+  isReduceOnly?: boolean
+  // Placed once this order fills.
+  exits?: ExitPrices
+  // Shared by a stop loss and a take profit: when one fills, the other is cancelled.
+  exitGroup?: number
 }
 
 export interface Fill {
@@ -53,6 +75,7 @@ export interface Fill {
   realizedPnl: number
   time: number
   isLiquidation?: boolean
+  isStop?: boolean
 }
 
 export interface Position {
@@ -213,12 +236,18 @@ export interface OrderDraft {
   type: OrderType
   qty: string
   price: string
+  stopLoss: string
+  takeProfit: string
+  isReduceOnly: boolean
 }
 
 export interface PriceMove {
   from: number
   to: number
   time: number
+  // The price passed through everything in between, rather than jumping as it does
+  // from one trade to the next.
+  isPath?: boolean
 }
 
 interface SimulationEventBase {
@@ -235,6 +264,7 @@ export type SimulationEvent =
       kind: 'fill'
       market: TradeMarket
       side: TradeSide
+      isStop?: boolean
     })
   | (SimulationEventBase & { kind: 'liquidation'; cancelledOrders: number })
 

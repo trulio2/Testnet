@@ -263,6 +263,99 @@ describe('runSimulation', () => {
     })
   })
 
+  describe('stops', () => {
+    const bracket = () =>
+      withOrders(
+        order(1, 'buy', 95, { exits: { stopLoss: 90, takeProfit: 110 } })
+      )
+
+    it.each([
+      ['a day', DAY],
+      ['an hour', HOUR],
+      ['a minute', MINUTE],
+      ['a second', SECOND],
+      ['a few milliseconds', 5]
+    ])(
+      'places the exits when the entry fills, with %s between moves',
+      async (_, step) => {
+        const { events, account } = await simulate(bracket(), {
+          BTCUSD: [
+            [START + step, 112],
+            [START + step * 2, 95],
+            [START + step * 3, 100],
+            [START + step * 4, 89],
+            [START + step * 5, 111]
+          ]
+        })
+
+        expect(events).toMatchObject([
+          { side: 'buy', price: 95 },
+          { side: 'sell', price: 89, isStop: true }
+        ])
+        expect(account.openOrders).toEqual([])
+        expect(account.positions.BTCUSD).toBeUndefined()
+      }
+    )
+
+    it('takes profit when that comes first', async () => {
+      const { events, account } = await simulate(bracket(), {
+        BTCUSD: [
+          [START + HOUR, 95],
+          [START + 2 * HOUR, 111],
+          [START + 3 * HOUR, 80]
+        ]
+      })
+
+      expect(prices(events)).toEqual([95, 110])
+      expect(account.openOrders).toEqual([])
+    })
+
+    it('closes a position before it would be liquidated', async () => {
+      const { events } = await simulate(
+        {
+          ...withLong(10),
+          openOrders: [
+            order(1, 'sell', 95, { isStop: true, isReduceOnly: true })
+          ]
+        },
+        {
+          BTCUSD: [
+            [START + HOUR, 95],
+            [START + 2 * HOUR, 80]
+          ]
+        }
+      )
+
+      expect(events).toMatchObject([{ kind: 'fill', price: 95 }])
+    })
+
+    it('ignores prices from before the stop was placed', async () => {
+      const { events } = await simulate(
+        withOrders(
+          order(1, 'sell', 95, { isStop: true, createdAt: START + 2 * HOUR })
+        ),
+        { BTCUSD: [[START + HOUR, 90]] }
+      )
+
+      expect(events).toEqual([])
+    })
+
+    it('fills at its own price when finer data is gone', async () => {
+      const { events } = await simulate(
+        withOrders(order(1, 'sell', 95, { isStop: true })),
+        {
+          BTCUSD: [
+            [START + HOUR, 100],
+            [START + HOUR + 10, 80]
+          ]
+        },
+        { tradesSince: Infinity }
+      )
+
+      expect(events).toMatchObject([{ price: 95, estimated: true }])
+    })
+  })
+
   describe('liquidation', () => {
     it('closes at the liquidation price and logs what it cancelled', async () => {
       const start = {

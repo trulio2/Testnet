@@ -3,6 +3,7 @@ import {
   useFills,
   useLocale,
   useOpenOrders,
+  useOrderTypeLabel,
   usePositions,
   useSpotHoldings,
   useSymbol,
@@ -103,11 +104,28 @@ function OrderRow({ order }: { order: Order }) {
   const { t } = useLocale()
   const { config, formatPrice, formatQty, formatTime } = useSymbol(order.symbol)
   const { cancelOrder } = useTradingActions()
+  const getTypeLabel = useOrderTypeLabel()
+  const { stopLoss, takeProfit } = order.exits ?? {}
+  const notes = [
+    order.isReduceOnly &&
+      order.exitGroup === undefined &&
+      t('components.ordersPanel.reduceOnly'),
+    stopLoss !== undefined &&
+      `${t('components.ordersPanel.types.stopLoss')} ${formatPrice(stopLoss)}`,
+    takeProfit !== undefined &&
+      `${t('components.ordersPanel.types.takeProfit')} ${formatPrice(takeProfit)}`
+  ].filter(Boolean)
 
   return (
     <tr>
       <td>{config.label}</td>
       <td>{t(`components.ordersPanel.${order.market}`)}</td>
+      <td>
+        {getTypeLabel(order)}
+        {notes.length > 0 && (
+          <small className="order-notes">{notes.join(', ')}</small>
+        )}
+      </td>
       <td className={order.side === 'buy' ? 'pnl-up' : 'pnl-down'}>
         {t(`components.ordersPanel.${order.side}`)}
       </td>
@@ -145,7 +163,11 @@ function FillRow({ fill }: { fill: Fill }) {
       {fill.isLiquidation ? (
         <td className="pnl-down">{t('components.ordersPanel.liquidation')}</td>
       ) : (
-        <td>{t(`components.ordersPanel.${fill.liquidity}`)}</td>
+        <td>
+          {t(
+            `components.ordersPanel.${fill.isStop ? 'types.stop' : fill.liquidity}`
+          )}
+        </td>
       )}
       <td>
         {formatMoney(fill.fee)} {config.quote}
@@ -243,6 +265,7 @@ export default function OrdersPanel() {
                   <tr>
                     <th>{label('symbol')}</th>
                     <th>{label('market')}</th>
+                    <th>{label('type')}</th>
                     <th>{label('side')}</th>
                     <th>{label('size')}</th>
                     <th>{label('price')}</th>

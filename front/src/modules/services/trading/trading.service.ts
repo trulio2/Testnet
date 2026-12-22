@@ -56,7 +56,14 @@ import {
 } from './trading.simulation'
 import { tradingStore } from './trading.store'
 
-const EMPTY_DRAFT: OrderDraft = { type: 'market', qty: '', price: '' }
+const EMPTY_DRAFT: OrderDraft = {
+  type: 'market',
+  qty: '',
+  price: '',
+  stopLoss: '',
+  takeProfit: '',
+  isReduceOnly: false
+}
 const MINUTE_MS = 60_000
 const PROCESSED_SAVE_INTERVAL_MS = 5_000
 const SIMULATION_RETRY_MS = 30_000
@@ -721,7 +728,8 @@ export default class TradingService implements ITradingService {
       account,
       symbol,
       crossing,
-      this.marketService.getMarketTime()
+      this.marketService.getMarketTime(),
+      this.marketService.getLatestBook(symbol)
     )
 
     if (next !== account) setAccount(next)

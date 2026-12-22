@@ -689,7 +689,7 @@ h2.trade-panel-title {
 
 .order-type-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 2px;
   padding: 2px;
   border-radius: 4px;
@@ -739,6 +739,37 @@ h2.trade-panel-title {
 .order-field input:focus {
   border-color: var(--accent-border);
   outline: 0;
+}
+
+.order-exits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.order-field input::placeholder {
+  color: var(--dash-muted);
+  opacity: 0.7;
+}
+
+.order-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dash-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.order-check input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.order-notes {
+  margin-left: 8px;
+  color: var(--dash-muted);
+  font-size: 11px;
 }
 
 .order-market-note {

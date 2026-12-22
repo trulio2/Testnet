@@ -21,7 +21,7 @@ function EventRow({ event }: { event: SimulationEvent }) {
       <time>{formatDateTime(event.time)}</time>
       <span>
         {event.kind === 'fill'
-          ? t('components.simulation.fill', {
+          ? t(`components.simulation.${event.isStop ? 'stopFill' : 'fill'}`, {
               market: t(`components.ordersPanel.${event.market}`),
               side: t(`components.ordersPanel.${event.side}`),
               qty: formatQty(event.qty),

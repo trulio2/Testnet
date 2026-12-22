@@ -6,12 +6,13 @@ import {
   useIndicators,
   useLiquidationPrice,
   useLocale,
+  useOrderTypeLabel,
   usePosition,
   useSelectedTimeframe,
   useSymbol,
   useSymbolOrders
 } from '@/modules/services'
-import type { SymbolId } from '@/types'
+import type { Order, SymbolId } from '@/types'
 import IndicatorLegend from '../indicators/IndicatorLegend'
 import IndicatorMenu from '../indicators/IndicatorMenu'
 import {
@@ -49,6 +50,7 @@ export default function PriceChart({ symbol }: { symbol: SymbolId }) {
     timeframe
   )
   const orders = useSymbolOrders(symbol)
+  const getTypeLabel = useOrderTypeLabel()
   const position = usePosition(symbol)
   const liquidationPrice = useLiquidationPrice(symbol)
   const indicators = useIndicators()
@@ -176,6 +178,17 @@ export default function PriceChart({ symbol }: { symbol: SymbolId }) {
 
     if (!view) return
 
+    const getTitle = (order: Order) => {
+      const parts = [
+        order.market === 'spot' && t('components.chart.spot'),
+        (order.isStop || order.exitGroup !== undefined) && getTypeLabel(order),
+        order.exitGroup === undefined && t(`components.chart.${order.side}`),
+        formatQty(order.qty)
+      ]
+
+      return parts.filter(Boolean).join(' ')
+    }
+
     const lines = orders.map((order) =>
       view.candles.createPriceLine({
         price: order.price,
@@ -183,7 +196,7 @@ export default function PriceChart({ symbol }: { symbol: SymbolId }) {
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: true,
-        title: `${order.market === 'spot' ? `${t('components.chart.spot')} ` : ''}${t(`components.chart.${order.side}`)} ${formatQty(order.qty)}`
+        title: getTitle(order)
       })
     )
 
@@ -219,7 +232,7 @@ export default function PriceChart({ symbol }: { symbol: SymbolId }) {
 
       lines.forEach((line) => view.candles.removePriceLine(line))
     }
-  }, [orders, position, liquidationPrice, formatQty, t])
+  }, [orders, position, liquidationPrice, formatQty, getTypeLabel, t])
 
   return (
     <section className="trade-panel chart-panel" aria-label={config.label}>

@@ -4,6 +4,23 @@ export default class ChangelogRepository implements IChangelogRepository {
   public getEntries(): ChangelogEntry[] {
     return [
       {
+        version: '0.11.0',
+        items: [
+          {
+            type: 'added',
+            text: 'Stop orders: buy or sell at market once the price reaches the level you set, also while you were away.'
+          },
+          {
+            type: 'added',
+            text: 'Add a stop loss and take profit to a margin order. They are placed when it fills, and when one of them fills the other is cancelled.'
+          },
+          {
+            type: 'added',
+            text: 'Reduce only orders can shrink a position but never open one, and are cancelled when the position closes.'
+          }
+        ]
+      },
+      {
         version: '0.10.0',
         items: [
           {
