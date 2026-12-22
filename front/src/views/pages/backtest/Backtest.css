@@ -394,6 +394,13 @@
 }
 
 /* Where supported, as wide as the chosen option instead of the longest one. */
+.strategy-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--dash-muted);
+}
+
 .strategy-line select {
   field-sizing: content;
 }
@@ -683,6 +690,11 @@
 
 .backtest-chart {
   height: 360px;
+}
+
+.backtest-panes {
+  display: flex;
+  flex-direction: column;
 }
 
 .backtest-chart.value {

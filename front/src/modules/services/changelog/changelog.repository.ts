@@ -4,6 +4,23 @@ export default class ChangelogRepository implements IChangelogRepository {
   public getEntries(): ChangelogEntry[] {
     return [
       {
+        version: '0.15.0',
+        items: [
+          {
+            type: 'added',
+            text: 'New chart indicators: Bollinger Bands on the candles, and RSI and MACD below them. Each has its own settings and can be added more than once.'
+          },
+          {
+            type: 'added',
+            text: 'Backtest rules and live strategies can use the RSI, the MACD, Bollinger Bands and every line of the Ichimoku Cloud, on any candle size.'
+          },
+          {
+            type: 'added',
+            text: 'Backtest results show the RSI and MACD of your rules below the price.'
+          }
+        ]
+      },
+      {
         version: '0.14.0',
         items: [
           {

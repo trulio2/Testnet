@@ -83,13 +83,37 @@ export const pt: ITranslations = {
       removeCondition: 'Remover condição',
       needs: { required: 'Obrigatória', optional: 'Opcional' },
       comparisons: {
-        below: 'Preço abaixo de',
-        above: 'Preço acima de',
-        crossesBelow: 'Preço cruza para baixo de',
-        crossesAbove: 'Preço cruza para cima de'
+        below: 'abaixo de',
+        above: 'acima de',
+        crossesBelow: 'cruza para baixo de',
+        crossesAbove: 'cruza para cima de'
       },
+      subjects: {
+        price: 'Preço',
+        rsi: 'RSI',
+        macd: 'MACD',
+        ichimokuCross: 'Linha de conversão do Ichimoku'
+      },
+      bollingerBands: {
+        lower: 'banda inferior',
+        basis: 'banda do meio',
+        upper: 'banda superior'
+      },
+      ichimokuLines: {
+        cloudTop: 'topo da nuvem',
+        cloudBottom: 'fundo da nuvem',
+        conversion: 'linha de conversão',
+        base: 'linha de base',
+        leadingA: 'leading span A',
+        leadingB: 'leading span B',
+        lagging: 'preço no lagging span'
+      },
+      macdLines: { signal: 'linha de sinal', zero: 'zero' },
+      baseLine: 'linha de base',
       targets: {
         movingAverage: 'média móvel',
+        bollinger: 'banda de Bollinger',
+        ichimoku: 'Ichimoku',
         pivot: 'nível de pivô',
         price: 'preço fixo',
         averageCost: 'meu preço médio de compra'
@@ -98,7 +122,16 @@ export const pt: ITranslations = {
         movingAverage: '{method} {length} ({timeframe})',
         pivot: '{type} {level} ({period})',
         averageCost: 'preço médio de compra {percent}%',
-        optional: 'pelo menos {count} de ({conditions})'
+        optional: 'pelo menos {count} de ({conditions})',
+        bollinger: 'Bollinger {band} {length}, {multiplier} ({timeframe})',
+        ichimoku: 'Ichimoku {line} {periods} ({timeframe})',
+        ichimokuCross:
+          'Ichimoku conversão {conversion} e base {base} ({timeframe})',
+        conversionLine:
+          'Linha de conversão do Ichimoku {periods} ({timeframe})',
+        baseLine: 'linha de base {periods}',
+        rsi: 'RSI {length} ({timeframe})',
+        macd: 'MACD {periods} ({timeframe})'
       },
       atLeast: 'Pelo menos',
       ofOptional: 'das condições opcionais ({count}) devem ser verdadeiras',
@@ -122,7 +155,21 @@ export const pt: ITranslations = {
         percent: 'Porcentagem acima ou abaixo',
         method: 'Tipo de média',
         length: 'Período da média',
-        averageTimeframe: 'Tamanho do candle da média',
+        averageTimeframe: 'Tamanho do candle',
+        subject: 'O que verificar',
+        rsiLength: 'Período do RSI',
+        rsiLevel: 'Nível do RSI',
+        deviations: 'desvios',
+        band: 'Banda',
+        line: 'Linha',
+        fast: 'rápido',
+        slow: 'lento',
+        signal: 'sinal',
+        conversion: 'conversão',
+        base: 'base',
+        leadingB: 'span B',
+        displacement: 'deslocamento',
+        periods: 'período',
         pivotPeriod: 'Período do pivô',
         pivotType: 'Tipo de pivô',
         level: 'Nível do pivô',
@@ -152,8 +199,9 @@ export const pt: ITranslations = {
           'Isto exige mais condições opcionais do que as que existem.',
         invalidNumber: 'Um destes números não é válido.',
         timeframeTooSmall:
-          'A média precisa de candles pelo menos tão grandes quanto os testados.',
-        unknownLevel: 'Este tipo de pivô não tem este nível.'
+          'O indicador precisa de candles pelo menos tão grandes quanto os testados.',
+        unknownLevel: 'Este tipo de pivô não tem este nível.',
+        fastNotShorter: 'O período rápido deve ser menor que o lento.'
       },
       results: 'Resultados do backtest',
       empty: 'Execute o backtest para ver como a estratégia teria se saído.',
@@ -428,8 +476,19 @@ export const pt: ITranslations = {
       ok: 'Ok',
       names: {
         movingAverage: 'Média Móvel',
+        bollinger: 'Bandas de Bollinger',
         ichimoku: 'Nuvem de Ichimoku',
-        pivots: 'Pivôs'
+        pivots: 'Pivôs',
+        rsi: 'Índice de Força Relativa (RSI)',
+        macd: 'MACD'
+      },
+      shortNames: {
+        movingAverage: 'MM',
+        bollinger: 'BB',
+        ichimoku: 'Nuvem de Ichimoku',
+        pivots: 'Pivôs',
+        rsi: 'RSI',
+        macd: 'MACD'
       },
       tabs: { inputs: 'Parâmetros', style: 'Estilo' },
       methods: { sma: 'Simples', ema: 'Exponencial', wma: 'Ponderada' },
@@ -476,6 +535,20 @@ export const pt: ITranslations = {
         leadingSpanB: 'Leading Span B',
         cloudUp: 'Nuvem, span A acima',
         cloudDown: 'Nuvem, span B acima',
+        multiplier: 'Desvios Padrão',
+        basis: 'Média',
+        upperBand: 'Banda Superior',
+        lowerBand: 'Banda Inferior',
+        background: 'Fundo',
+        upperLevel: 'Nível Superior',
+        lowerLevel: 'Nível Inferior',
+        fastLength: 'Período Rápido',
+        slowLength: 'Período Lento',
+        signalLength: 'Período do Sinal',
+        macdLine: 'Linha MACD',
+        signalLine: 'Linha de Sinal',
+        histogramUp: 'Histograma, acima de zero',
+        histogramDown: 'Histograma, abaixo de zero',
         type: 'Tipo',
         pivotsTimeframe: 'Período dos Pivôs',
         pivotsBack: 'Número de Pivôs Anteriores',

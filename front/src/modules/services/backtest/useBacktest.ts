@@ -3,11 +3,14 @@ import { useSearchParams } from 'react-router-dom'
 import IoC from '@/modules/ioc'
 import {
   type AverageTimeframe,
+  type Comparison,
+  type ConditionSubject,
   type ConditionTarget,
   type IBacktestService,
   type IHistoryService,
   type IMarketService,
   type ITradingService,
+  type PriceTargetType,
   type SavedStrategy,
   SERVICES,
   type Strategy,
@@ -35,14 +38,20 @@ import { MAX_NAME_LENGTH, SHARE_PARAM } from './backtest.sharing'
 import {
   addCondition,
   addRule,
+  BOLLINGER_BANDS,
   changeCondition,
   changePivotType,
   changeRule,
   COMPARISONS,
+  CONDITION_SUBJECTS,
+  createTarget,
   DEFAULT_BUY_SIZES,
   DEFAULT_SELL_SIZES,
-  DEFAULT_TARGETS,
   getPivotLevelNames,
+  getSubject,
+  ICHIMOKU_LINES,
+  MACD_LINES,
+  PRICE_TARGET_TYPES,
   removeCondition,
   removeRule,
   STRATEGY_TEMPLATES
@@ -59,12 +68,6 @@ const tradingService = IoC.getOrCreateInstance<ITradingService>(
   SERVICES.TRADING
 )
 
-const TARGET_TYPES: ConditionTarget['type'][] = [
-  'movingAverage',
-  'pivot',
-  'price',
-  'averageCost'
-]
 const averageTimeframes: AverageTimeframe[] = [
   ...marketService.getTimeframes(),
   '1w'
@@ -137,12 +140,23 @@ const strategyOptions = {
   maxNameLength: MAX_NAME_LENGTH,
   templates: STRATEGY_TEMPLATES,
   comparisons: COMPARISONS,
-  targetTypes: TARGET_TYPES,
-  defaultTargets: DEFAULT_TARGETS,
+  subjects: CONDITION_SUBJECTS,
+  priceTargetTypes: PRICE_TARGET_TYPES,
+  getSubject,
+  createTarget: (subject: ConditionSubject, comparison: Comparison) =>
+    createTarget(
+      subject === 'price' ? PRICE_TARGET_TYPES[0] : subject,
+      comparison
+    ),
+  createPriceTarget: (type: PriceTargetType, comparison: Comparison) =>
+    createTarget(type, comparison),
+  bollingerBands: BOLLINGER_BANDS,
+  ichimokuLines: ICHIMOKU_LINES,
+  macdLines: MACD_LINES,
+  limits: INDICATOR_LIMITS,
   buySizes: DEFAULT_BUY_SIZES,
   sellSizes: DEFAULT_SELL_SIZES,
   averageMethods: MOVING_AVERAGE_METHODS,
-  averageLength: INDICATOR_LIMITS.length,
   averageTimeframes,
   pivotTypes: PIVOT_TYPES,
   pivotPeriods: PIVOT_TIMEFRAMES.filter((period) => period !== 'auto'),
@@ -228,7 +242,7 @@ export function useBacktest() {
   }
 }
 
-// What a condition compares the price with, such as "SMA 120 (1d)".
+// What a condition needs prices for, such as "SMA 120 (1d)" or "RSI 14 (1d)".
 export function useTargetLabel() {
   const { locale, t } = useLocale()
 
@@ -254,6 +268,44 @@ export function useTargetLabel() {
           type: t(`components.indicators.pivotTypes.${target.pivotType}`),
           period: t(`components.indicators.pivotTimeframes.${target.period}`)
         })
+      case 'bollinger':
+        return t(`${text}.bollinger`, {
+          length: target.length,
+          multiplier: target.multiplier.toLocaleString(locale),
+          band: t(`components.backtest.bollingerBands.${target.band}`),
+          timeframe: target.timeframe
+        })
+      case 'ichimoku':
+        return t(`${text}.ichimoku`, {
+          line: t(`components.backtest.ichimokuLines.${target.line}`),
+          periods: [
+            target.conversionPeriods,
+            target.basePeriods,
+            target.laggingPeriods,
+            target.displacement
+          ].join(' '),
+          timeframe: target.timeframe
+        })
+      case 'ichimokuCross':
+        return t(`${text}.ichimokuCross`, {
+          conversion: target.conversionPeriods,
+          base: target.basePeriods,
+          timeframe: target.timeframe
+        })
+      case 'rsi':
+        return t(`${text}.rsi`, {
+          length: target.length,
+          timeframe: target.timeframe
+        })
+      case 'macd':
+        return t(`${text}.macd`, {
+          periods: [
+            target.fastLength,
+            target.slowLength,
+            target.signalLength
+          ].join(' '),
+          timeframe: target.timeframe
+        })
       default:
         return t(`${text}.averageCost`, {
           percent: formatSignedPercent(target.percent, locale)
@@ -264,11 +316,35 @@ export function useTargetLabel() {
 
 // A condition in words, such as "Price is below SMA 120 (1d)".
 export function useConditionLabel() {
-  const { t } = useLocale()
+  const { locale, t } = useLocale()
   const getTargetLabel = useTargetLabel()
 
-  return ({ comparison, target }: StrategyCondition) =>
-    `${t(`components.backtest.comparisons.${comparison}`)} ${getTargetLabel(target)}`
+  const getSides = (target: ConditionTarget): [string, string] => {
+    const text = 'components.backtest'
+
+    switch (target.type) {
+      case 'rsi':
+        return [getTargetLabel(target), target.level.toLocaleString(locale)]
+      case 'macd':
+        return [getTargetLabel(target), t(`${text}.macdLines.${target.line}`)]
+      case 'ichimokuCross':
+        return [
+          t(`${text}.descriptions.conversionLine`, {
+            periods: target.conversionPeriods,
+            timeframe: target.timeframe
+          }),
+          t(`${text}.descriptions.baseLine`, { periods: target.basePeriods })
+        ]
+      default:
+        return [t(`${text}.subjects.price`), getTargetLabel(target)]
+    }
+  }
+
+  return ({ comparison, target }: StrategyCondition) => {
+    const [subject, compared] = getSides(target)
+
+    return `${subject} ${t(`components.backtest.comparisons.${comparison}`)} ${compared}`
+  }
 }
 
 // A whole rule in words, such as "Buy 10% of starting money: Price is below 100.00".

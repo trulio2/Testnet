@@ -6,7 +6,11 @@ import {
   computeMovingAverage,
   computePivotLevels,
   computePivotPeriods,
+  computeBollinger,
+  getBollingerValues,
+  getMacdValues,
   getNextPeriodStart,
+  getRsiValues,
   resolvePivotPeriod
 } from './indicators.calc'
 import { createDefaultSettings } from './indicators.defaults'
@@ -134,6 +138,87 @@ describe('computeMovingAverage', () => {
 
   it('handles no candles', () => {
     expect(computeMovingAverage(ma({ length: 1 }), [], '1m')).toEqual([])
+  })
+})
+
+describe('bollinger bands', () => {
+  it('are some standard deviations of the population from the average', () => {
+    // The classic example with an average of 5 and a deviation of 2.
+    const { basis, lower, upper } = getBollingerValues(
+      [2, 4, 4, 4, 5, 5, 7, 9],
+      { length: 8, multiplier: 1.5 }
+    )
+
+    expect(basis.slice(0, 7)).toEqual(Array(7).fill(undefined))
+    expect(upper.slice(0, 7)).toEqual(Array(7).fill(undefined))
+    expect([upper[7], basis[7], lower[7]]).toEqual([8, 5, 2])
+  })
+
+  it('only look at the last candles, and can be shifted', () => {
+    const { lower, upper } = computeBollinger(
+      { ...createDefaultSettings('bollinger'), length: 2, offset: 1 },
+      flat([100, 10, 20]),
+      '1m'
+    )
+
+    expect(upper.at(-1)).toEqual({ time: 3 * STEP, value: 25 })
+    expect(lower.at(-1)).toEqual({ time: 3 * STEP, value: 5 })
+  })
+})
+
+describe('getRsiValues', () => {
+  // A widely published example of Wilder's RSI over 14 candles.
+  const closes = [
+    44.3389, 44.0902, 44.1497, 43.6124, 44.3278, 44.8264, 45.0955, 45.4245,
+    45.8433, 46.0826, 45.8931, 46.0328, 45.614, 46.282, 46.282, 46.0028,
+    46.0328, 46.4116, 46.2222, 45.6439
+  ]
+
+  it('matches a known example', () => {
+    const results = getRsiValues(closes, 14)
+
+    expect(results.slice(0, 14)).toEqual(Array(14).fill(undefined))
+    expect(results.slice(14).map((value) => Number(value?.toFixed(2)))).toEqual(
+      [70.53, 66.32, 66.55, 69.41, 66.36, 57.97]
+    )
+  })
+
+  it('stays within 0 and 100, and in the middle without movement', () => {
+    expect(getRsiValues([1, 2, 3, 4], 2)).toEqual([
+      undefined,
+      undefined,
+      100,
+      100
+    ])
+    expect(getRsiValues([4, 3, 2], 2).at(-1)).toBe(0)
+    expect(getRsiValues([4, 4, 4], 2).at(-1)).toBe(50)
+  })
+})
+
+describe('getMacdValues', () => {
+  it('is the gap between both averages, with its own average', () => {
+    const { histogram, macd, signal } = getMacdValues([1, 2, 3, 4, 8], {
+      fastLength: 1,
+      slowLength: 3,
+      signalLength: 2
+    })
+
+    // The slow average is 2, 3 and 5.5, so the gap 1, 1 and 2.5.
+    expect(macd).toEqual([undefined, undefined, 1, 1, 2.5])
+    expect(signal.slice(0, 4)).toEqual([undefined, undefined, undefined, 1])
+    expect(signal[4]).toBeCloseTo(2)
+    expect(histogram[3]).toBe(0)
+    expect(histogram[4]).toBeCloseTo(0.5)
+  })
+
+  it('has nothing to show with too few candles', () => {
+    expect(
+      getMacdValues([1, 2], { fastLength: 12, slowLength: 26, signalLength: 9 })
+    ).toEqual({
+      macd: [undefined, undefined],
+      signal: [undefined, undefined],
+      histogram: [undefined, undefined]
+    })
   })
 })
 

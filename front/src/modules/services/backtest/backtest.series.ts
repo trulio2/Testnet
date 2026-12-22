@@ -1,6 +1,7 @@
 import type {
   AverageTimeframe,
   Candle,
+  CandleValues,
   ConditionTarget,
   HistoryRequest,
   HistorySource,
@@ -11,8 +12,12 @@ import type {
 import {
   aggregateCandles,
   computePivotLevels,
+  getBollingerValues,
+  getMacdValues,
+  getMidpoints,
   getMovingAverageValues,
   getPeriodStart,
+  getRsiValues,
   TIMEFRAME_SECONDS
 } from '@/utils'
 
@@ -24,7 +29,16 @@ export interface PriceSeries {
   larger: Partial<Record<Timeframe, Candle[]>>
 }
 
-type AverageTarget = Extract<ConditionTarget, { type: 'movingAverage' }>
+// The two sides of a condition for each candle, undefined where a side isn't known yet.
+export interface ComparedValues {
+  // Null for the candle's close.
+  subject: CandleValues | null
+  target: CandleValues
+}
+
+type IchimokuTarget = Extract<ConditionTarget, { type: 'ichimoku' }>
+// Worked out from the candles of the size it was given.
+type CandleTarget = Extract<ConditionTarget, { timeframe: AverageTimeframe }>
 type PivotTarget = Extract<ConditionTarget, { type: 'pivot' }>
 
 const DAY_SECONDS = 86_400
@@ -33,6 +47,8 @@ const PERIOD_DAYS = { day: 1, week: 7, month: 31, year: 366 }
 // An exponential average never fully forgets where it started, but after this many
 // lengths the difference no longer shows.
 const EXPONENTIAL_WARMUP = 4
+// The RSI's smoothing remembers about twice as long.
+const WILDER_WARMUP = 8
 // US stocks have candles on about 252 days a year, for 6.5 hours.
 const STOCK_DAYS_FACTOR = 365 / 252
 const STOCK_HOURS_FACTOR = STOCK_DAYS_FACTOR * (24 / 6.5)
@@ -45,9 +61,36 @@ export function getAverageSeconds(timeframe: AverageTimeframe): number {
 // together from days.
 export function getSourceTimeframe(target: ConditionTarget): Timeframe | null {
   if (target.type === 'pivot') return '1d'
-  if (target.type !== 'movingAverage') return null
+  if (!('timeframe' in target)) return null
 
   return target.timeframe === '1w' ? '1d' : target.timeframe
+}
+
+// How many candles a target needs before the first one it has a settled value for.
+function getWarmupCandles(target: CandleTarget): number {
+  switch (target.type) {
+    case 'movingAverage':
+      return target.length * (target.method === 'ema' ? EXPONENTIAL_WARMUP : 1)
+    case 'bollinger':
+      return target.length
+    case 'rsi':
+      return target.length * WILDER_WARMUP
+    case 'macd':
+      return (
+        (Math.max(target.fastLength, target.slowLength) + target.signalLength) *
+        EXPONENTIAL_WARMUP
+      )
+    case 'ichimokuCross':
+      return Math.max(target.conversionPeriods, target.basePeriods)
+    default:
+      return (
+        Math.max(
+          target.conversionPeriods,
+          target.basePeriods,
+          target.laggingPeriods
+        ) + target.displacement
+      )
+  }
 }
 
 // How long before the test a target needs prices from, in milliseconds. Rather too
@@ -62,10 +105,10 @@ export function getWarmupMs(
   if (target.type === 'pivot') {
     // The period in force, the one before it, and one that may be incomplete.
     seconds = 3 * PERIOD_DAYS[target.period] * DAY_SECONDS
-  } else if (target.type === 'movingAverage') {
+  } else if ('timeframe' in target) {
     const step = getAverageSeconds(target.timeframe)
-    const count =
-      target.length * (target.method === 'ema' ? EXPONENTIAL_WARMUP : 1) + 2
+    // One to compare with, to tell a cross, and one that may be incomplete.
+    const count = getWarmupCandles(target) + 2
     const factor =
       isContinuous || step >= WEEK_SECONDS
         ? 1
@@ -121,21 +164,105 @@ function getSourceCandles(series: PriceSeries, timeframe: Timeframe): Candle[] {
     : (series.larger[timeframe] ?? [])
 }
 
-// Only averages of candles that were finished when the test's candle closed.
-function getAverageValues(target: AverageTarget, series: PriceSeries) {
+// The lines as they're drawn at each candle. The cloud there comes from earlier
+// candles, so none of them knows anything from later.
+function getIchimokuValues(
+  target: IchimokuTarget,
+  candles: Candle[]
+): CandleValues {
+  const shift = target.displacement - 1
+  const getConversion = () => getMidpoints(candles, target.conversionPeriods)
+  const getBase = () => getMidpoints(candles, target.basePeriods)
+  const getLeadingA = (): CandleValues => {
+    const conversion = getConversion()
+    const base = getBase()
+
+    return candles.map((_, index) => {
+      const a = conversion[index - shift]
+      const b = base[index - shift]
+
+      return a === undefined || b === undefined ? undefined : (a + b) / 2
+    })
+  }
+  const getLeadingB = (): CandleValues => {
+    const values = getMidpoints(candles, target.laggingPeriods)
+
+    return candles.map((_, index) => values[index - shift])
+  }
+
+  switch (target.line) {
+    case 'conversion':
+      return getConversion()
+    case 'base':
+      return getBase()
+    case 'leadingA':
+      return getLeadingA()
+    case 'leadingB':
+      return getLeadingB()
+    case 'lagging':
+      return candles.map((_, index) => candles[index - shift]?.close)
+    default: {
+      const leadingB = getLeadingB()
+      const pick = target.line === 'cloudTop' ? Math.max : Math.min
+
+      return getLeadingA().map((a, index) => {
+        const b = leadingB[index]
+
+        return a === undefined || b === undefined ? undefined : pick(a, b)
+      })
+    }
+  }
+}
+
+// For each of the target's own candles.
+function getOwnValues(target: CandleTarget, candles: Candle[]): ComparedValues {
+  const closes = candles.map(({ close }) => close)
+
+  switch (target.type) {
+    case 'movingAverage':
+      return { subject: null, target: getMovingAverageValues(closes, target) }
+    case 'bollinger':
+      return {
+        subject: null,
+        target: getBollingerValues(closes, target)[target.band]
+      }
+    case 'ichimoku':
+      return { subject: null, target: getIchimokuValues(target, candles) }
+    case 'ichimokuCross':
+      return {
+        subject: getMidpoints(candles, target.conversionPeriods),
+        target: getMidpoints(candles, target.basePeriods)
+      }
+    case 'rsi':
+      return {
+        subject: getRsiValues(closes, target.length),
+        target: closes.map(() => target.level)
+      }
+    default: {
+      const { macd, signal } = getMacdValues(closes, target)
+
+      return {
+        subject: macd,
+        target: target.line === 'signal' ? signal : closes.map(() => 0)
+      }
+    }
+  }
+}
+
+// Only values of candles that were finished when the test's candle closed.
+function getFinishedValues(
+  target: CandleTarget,
+  series: PriceSeries
+): ComparedValues {
   const candles =
     target.timeframe === '1w'
       ? getFullPeriods(getSourceCandles(series, '1d'), 'week')
       : getSourceCandles(series, target.timeframe)
-  const averages = getMovingAverageValues(
-    candles.map(({ close }) => close),
-    target
-  )
   const step = TIMEFRAME_SECONDS[series.timeframe]
   const sourceStep = getAverageSeconds(target.timeframe)
   let finished = 0
-
-  return series.candles.map(({ time }) => {
+  // The last finished one for each of the test's candles, or -1.
+  const indexes = series.candles.map(({ time }) => {
     while (
       finished < candles.length &&
       candles[finished].time + sourceStep <= time + step
@@ -143,8 +270,15 @@ function getAverageValues(target: AverageTarget, series: PriceSeries) {
       finished++
     }
 
-    return finished > 0 ? averages[finished - 1] : undefined
+    return finished - 1
   })
+  const own = getOwnValues(target, candles)
+  const align = (values: CandleValues) => indexes.map((index) => values[index])
+
+  return {
+    subject: own.subject && align(own.subject),
+    target: align(own.target)
+  }
 }
 
 // The levels in force while a candle was open, which come from the period before.
@@ -182,17 +316,27 @@ function getPivotValues(target: PivotTarget, series: PriceSeries) {
   })
 }
 
-// What each candle's close is compared with, undefined where it isn't known yet.
-export function getTargetValues(
+export function getComparedValues(
   target: MarketTarget,
   series: PriceSeries
-): (number | undefined)[] {
+): ComparedValues {
   switch (target.type) {
     case 'price':
-      return series.candles.map(() => target.price)
-    case 'movingAverage':
-      return getAverageValues(target, series)
+      return {
+        subject: null,
+        target: series.candles.map(() => target.price)
+      }
+    case 'pivot':
+      return { subject: null, target: getPivotValues(target, series) }
     default:
-      return getPivotValues(target, series)
+      return getFinishedValues(target, series)
   }
 }
+
+// Whether a condition can be checked at a candle.
+export const hasValues = (
+  values: ComparedValues | undefined,
+  index: number
+): boolean =>
+  values?.target[index] !== undefined &&
+  (values.subject === null || values.subject[index] !== undefined)

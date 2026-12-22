@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { LineStyle, type LogicalRange } from 'lightweight-charts'
+import {
+  type CandlestickData,
+  type HistogramData,
+  LineStyle,
+  type LogicalRange
+} from 'lightweight-charts'
 import {
   useCandles,
   useIndicatorComputations,
+  useIndicatorLabel,
   useIndicators,
   useLiquidationPrice,
   useLocale,
@@ -23,6 +29,8 @@ import {
   toCandleData,
   toVolumeData
 } from './candleChart'
+import { ChartLink } from './chartLink'
+import { ChartPanes } from './ChartPanes'
 import { IndicatorLayers } from './IndicatorLayers'
 
 const LOAD_OLDER_MARGIN_CANDLES = 40
@@ -42,7 +50,7 @@ interface HoveredCandle {
 
 export default function PriceChart({ symbol }: { symbol: SymbolId }) {
   const { t } = useLocale()
-  const { config, formatPrice, formatQty } = useSymbol(symbol)
+  const { config, formatNumber, formatPrice, formatQty } = useSymbol(symbol)
   const { timeframe, setTimeframe } = useSelectedTimeframe()
   const [hovered, setHovered] = useState<HoveredCandle | null>(null)
   const { status, timeframes, subscribe, loadOlder, reload } = useCandles(
@@ -55,20 +63,30 @@ export default function PriceChart({ symbol }: { symbol: SymbolId }) {
   const liquidationPrice = useLiquidationPrice(symbol)
   const indicators = useIndicators()
   const indicatorComputations = useIndicatorComputations()
+  const getIndicatorLabel = useIndicatorLabel()
   const containerRef = useRef<HTMLDivElement>(null)
+  const panesRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<ChartView | null>(null)
 
   useEffect(() => {
-    if (!containerRef.current) return
+    if (!containerRef.current || !panesRef.current) return
 
     const base = createCandleChart(containerRef.current)
     const { candles, chart, volume } = base
+    const link = new ChartLink((index) => {
+      // Every candle has both. Past the last one there is neither.
+      const candle =
+        index === null
+          ? null
+          : (candles.dataByIndex(index) as CandlestickData | null)
+      const bar =
+        index === null
+          ? null
+          : (volume.dataByIndex(index) as HistogramData | null)
 
-    chart.subscribeCrosshairMove((param) => {
-      const candle = param.seriesData.get(candles)
-      const bar = param.seriesData.get(volume)
+      layers.setHovered(candle && index)
 
-      if (!candle || !('open' in candle) || !bar || !('value' in bar)) {
+      if (!candle || !bar) {
         setHovered(null)
         return
       }
@@ -81,21 +99,21 @@ export default function PriceChart({ symbol }: { symbol: SymbolId }) {
         volume: bar.value
       })
     })
+    const panes = new ChartPanes(base, panesRef.current, link)
+    const layers = new IndicatorLayers(
+      chart,
+      candles,
+      panes,
+      indicatorComputations,
+      `11px ${readToken('--mono')}`
+    )
 
-    viewRef.current = {
-      ...base,
-      entryColor: readToken('--dash-cyan'),
-      layers: new IndicatorLayers(
-        chart,
-        candles,
-        indicatorComputations,
-        `11px ${readToken('--mono')}`
-      )
-    }
+    viewRef.current = { ...base, entryColor: readToken('--dash-cyan'), layers }
 
     return () => {
-      viewRef.current?.layers.dispose()
       viewRef.current = null
+      layers.dispose()
+      panes.dispose()
       chart.remove()
     }
   }, [indicatorComputations])
@@ -116,8 +134,15 @@ export default function PriceChart({ symbol }: { symbol: SymbolId }) {
   }, [config, formatPrice])
 
   useEffect(() => {
-    viewRef.current?.layers.setContext({ symbol, timeframe, formatPrice })
-  }, [symbol, timeframe, formatPrice])
+    viewRef.current?.layers.setContext({
+      symbol,
+      timeframe,
+      priceDecimals: config.priceDecimals,
+      formatPrice,
+      formatNumber,
+      getLabel: getIndicatorLabel
+    })
+  }, [symbol, timeframe, config, formatPrice, formatNumber, getIndicatorLabel])
 
   useEffect(() => {
     viewRef.current?.layers.setIndicators(indicators)
@@ -276,8 +301,13 @@ export default function PriceChart({ symbol }: { symbol: SymbolId }) {
         </span>
       </header>
       <div className="chart-canvas">
-        <div ref={containerRef} className="chart-container" />
-        <IndicatorLegend />
+        <div className="chart-container">
+          <div className="chart-main">
+            <div ref={containerRef} className="chart-candles" />
+            <IndicatorLegend />
+          </div>
+          <div ref={panesRef} className="chart-panes" />
+        </div>
         {status === 'loading' && (
           <div className="chart-overlay">
             <div

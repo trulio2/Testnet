@@ -5,6 +5,7 @@ import type {
   HistoryRequest
 } from './history.types'
 import type {
+  CandleValues,
   MovingAverageMethod,
   PivotLevelName,
   PivotPeriod,
@@ -14,7 +15,22 @@ import type { Candle, SymbolId, Timeframe, TradeSide } from './market.types'
 
 export type AverageTimeframe = Timeframe | '1w'
 
-// What a candle's close is compared with.
+export type BollingerBand = 'upper' | 'basis' | 'lower'
+
+export type IchimokuLine =
+  | 'cloudTop'
+  | 'cloudBottom'
+  | 'conversion'
+  | 'base'
+  | 'leadingA'
+  | 'leadingB'
+  // The close the lagging span is drawn at. The price being above it is the same as
+  // the lagging span being above the price.
+  | 'lagging'
+
+export type MacdLine = 'signal' | 'zero'
+
+// What a candle's close, or an indicator's own line, is compared with.
 export type ConditionTarget =
   | { type: 'price'; price: number }
   | {
@@ -32,6 +48,52 @@ export type ConditionTarget =
   // The average buy price plus a percentage, which can be negative. Never met while
   // nothing is held.
   | { type: 'averageCost'; percent: number }
+  | {
+      type: 'bollinger'
+      length: number
+      multiplier: number
+      band: BollingerBand
+      timeframe: AverageTimeframe
+    }
+  | {
+      type: 'ichimoku'
+      conversionPeriods: number
+      basePeriods: number
+      laggingPeriods: number
+      displacement: number
+      line: IchimokuLine
+      timeframe: AverageTimeframe
+    }
+  // The rest aren't compared with the close, but have a line of their own.
+  | {
+      type: 'ichimokuCross'
+      conversionPeriods: number
+      basePeriods: number
+      timeframe: AverageTimeframe
+    }
+  | {
+      type: 'rsi'
+      length: number
+      level: number
+      timeframe: AverageTimeframe
+    }
+  | {
+      type: 'macd'
+      fastLength: number
+      slowLength: number
+      signalLength: number
+      line: MacdLine
+      timeframe: AverageTimeframe
+    }
+
+// What a condition is about, which is on the left of its comparison.
+export type ConditionSubject = 'price' | 'ichimokuCross' | 'rsi' | 'macd'
+
+// What the price can be compared with.
+export type PriceTargetType = Exclude<
+  ConditionTarget['type'],
+  Exclude<ConditionSubject, 'price'>
+>
 
 export type Comparison = 'below' | 'above' | 'crossesBelow' | 'crossesAbove'
 
@@ -163,7 +225,9 @@ export type MarketTarget = Exclude<ConditionTarget, { type: 'averageCost' }>
 // What the strategy compared the price with, for each candle of the test.
 export interface TargetLine {
   target: MarketTarget
-  values: (number | undefined)[]
+  values: CandleValues
+  // The indicator's own line that was compared with it, when it wasn't the price.
+  subject?: CandleValues
 }
 
 export interface BacktestResult {
@@ -183,6 +247,7 @@ export type StrategyProblemReason =
   | 'invalidNumber'
   | 'timeframeTooSmall'
   | 'unknownLevel'
+  | 'fastNotShorter'
 
 export interface StrategyProblem {
   reason: StrategyProblemReason

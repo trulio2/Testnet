@@ -12,7 +12,11 @@ import type {
   TradeSide
 } from '@/types'
 import { roundToDecimals } from '@/utils'
-import { getTargetValues, type PriceSeries } from './backtest.series'
+import {
+  type ComparedValues,
+  getComparedValues,
+  type PriceSeries
+} from './backtest.series'
 
 // What a strategy decides and what it does to its money, shared by backtests and
 // strategies running live so both always do the same.
@@ -27,7 +31,7 @@ export interface Signal {
   conditionIds: number[]
 }
 
-export type ConditionValues = Map<number, (number | undefined)[]>
+export type ConditionValues = Map<number, ComparedValues>
 
 interface RuleInput {
   rules: StrategyRule[]
@@ -72,25 +76,25 @@ export const createRuleStates = (rules: StrategyRule[]): RuleStates =>
 
 function compare(
   comparison: Comparison,
-  close: number,
+  value: number | undefined,
   target: number | undefined,
-  previousClose: number | undefined,
+  previousValue: number | undefined,
   previousTarget: number | undefined
 ): boolean {
-  if (target === undefined) return false
-  if (comparison === 'below') return close < target
-  if (comparison === 'above') return close > target
-  if (previousClose === undefined || previousTarget === undefined) return false
+  if (value === undefined || target === undefined) return false
+  if (comparison === 'below') return value < target
+  if (comparison === 'above') return value > target
+  if (previousValue === undefined || previousTarget === undefined) return false
 
   return comparison === 'crossesBelow'
-    ? previousClose >= previousTarget && close < target
-    : previousClose <= previousTarget && close > target
+    ? previousValue >= previousTarget && value < target
+    : previousValue <= previousTarget && value > target
 }
 
 export const isCross = ({ comparison }: StrategyCondition) =>
   comparison === 'crossesBelow' || comparison === 'crossesAbove'
 
-// What each condition compares every candle with. The average buy price is left out,
+// What each condition compares at every candle. The average buy price is left out,
 // because it depends on what was traded.
 export function getConditionValues(
   rules: StrategyRule[],
@@ -100,7 +104,7 @@ export function getConditionValues(
 
   for (const { id, target } of rules.flatMap((rule) => rule.conditions)) {
     if (target.type !== 'averageCost') {
-      values.set(id, getTargetValues(target, series))
+      values.set(id, getComparedValues(target, series))
     }
   }
 
@@ -144,14 +148,15 @@ export function findSignals(
       return compare(comparison, close, price, previousClose, price)
     }
 
-    const targets = values.get(id)
+    const compared = values.get(id)
+    const subject = compared?.subject
 
     return compare(
       comparison,
-      close,
-      targets?.[index],
-      previousClose,
-      targets?.[index - 1]
+      subject ? subject[index] : close,
+      compared?.target[index],
+      subject ? subject[index - 1] : previousClose,
+      compared?.target[index - 1]
     )
   }
 

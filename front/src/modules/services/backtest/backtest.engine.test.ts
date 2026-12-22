@@ -7,6 +7,7 @@ import type {
   StrategyCondition,
   StrategyRule
 } from '@/types'
+import { computeIchimoku, createDefaultSettings } from '@/utils'
 import { runBacktest, type BacktestInput } from './backtest.engine'
 
 const DAY = 86_400
@@ -362,6 +363,140 @@ describe('moving averages', () => {
   })
 })
 
+describe('other indicators', () => {
+  it('compares the price with a Bollinger band', () => {
+    // Over two candles the bands are half their distance from the middle, so the
+    // lower one is at 75 and the upper one at 125 on the third day.
+    const band = (name: 'lower' | 'upper') =>
+      when(name === 'lower' ? 'below' : 'above', {
+        type: 'bollinger',
+        length: 2,
+        multiplier: 0.5,
+        band: name,
+        timeframe: '1d'
+      })
+
+    expect(days(run([100, 100, 50, 50], [buy([band('lower')])]))).toEqual([3])
+    expect(days(run([100, 100, 150, 150], [buy([band('upper')])]))).toEqual([3])
+  })
+
+  it('compares the RSI with a level instead of the price', () => {
+    const rsi = (comparison: Comparison, level: number) =>
+      when(comparison, { type: 'rsi', length: 2, level, timeframe: '1d' })
+    // The RSI is unknown twice, then 100, 100, 33.3, 20 and 63.6.
+    const closes = [100, 101, 102, 103, 101, 100, 101.5, 101.5]
+
+    expect(days(run(closes, [buy([rsi('crossesBelow', 60)])]))).toEqual([5])
+    expect(days(run(closes, [buy([rsi('below', 30)])]))).toEqual([6])
+
+    const { lateConditions, targetLines } = run(closes, [
+      buy([rsi('above', 99)])
+    ])
+
+    expect(lateConditions).toEqual([
+      { conditionId: expect.any(Number), from: START + 2 * DAY }
+    ])
+    expect(targetLines[0].values).toEqual(Array(8).fill(99))
+    expect(targetLines[0].subject?.slice(0, 4)).toEqual([
+      undefined,
+      undefined,
+      100,
+      100
+    ])
+  })
+
+  it('compares the MACD with its signal line or zero', () => {
+    const macd = (comparison: Comparison, line: 'signal' | 'zero') =>
+      when(comparison, {
+        type: 'macd',
+        fastLength: 1,
+        slowLength: 2,
+        signalLength: 2,
+        line,
+        timeframe: '1d'
+      })
+    const closes = [100, 90, 80, 100, 130, 130]
+
+    // Falling at first, so the fast average is lower. Up from the fourth day.
+    expect(days(run(closes, [buy([macd('crossesAbove', 'zero')])]))).toEqual([
+      4
+    ])
+    expect(days(run(closes, [buy([macd('crossesAbove', 'signal')])]))).toEqual([
+      4
+    ])
+  })
+
+  it('compares the conversion line of Ichimoku with its base line', () => {
+    const rule = buy([
+      when('crossesAbove', {
+        type: 'ichimokuCross',
+        conversionPeriods: 1,
+        basePeriods: 3,
+        timeframe: '1d'
+      })
+    ])
+
+    // On the fifth day both are at 85, and on the sixth they are at 100 and 85.
+    expect(days(run([100, 90, 80, 70, 100, 100, 100], [rule]))).toEqual([6])
+  })
+
+  it('uses the Ichimoku lines as they are drawn at each candle', () => {
+    const candles = fromCloses([10, 20, 30, 40, 50, 60])
+    const getLine = (
+      line: Extract<ConditionTarget, { type: 'ichimoku' }>['line']
+    ) =>
+      run(candles, [
+        buy([
+          when('above', {
+            type: 'ichimoku',
+            conversionPeriods: 1,
+            basePeriods: 2,
+            laggingPeriods: 3,
+            displacement: 3,
+            line,
+            timeframe: '1d'
+          })
+        ])
+      ]).targetLines[0].values
+    const drawn = computeIchimoku(
+      {
+        ...createDefaultSettings('ichimoku'),
+        conversionPeriods: 1,
+        basePeriods: 2,
+        laggingPeriods: 3,
+        displacement: 3
+      },
+      candles,
+      '1d'
+    )
+    const at = (points: { time: number; value: number }[]) =>
+      candles.map(
+        ({ time }) => points.find((point) => point.time === time)?.value
+      )
+
+    for (const line of [
+      'conversion',
+      'base',
+      'leadingA',
+      'leadingB'
+    ] as const) {
+      expect(getLine(line)).toEqual(at(drawn[line]))
+    }
+
+    const a = at(drawn.leadingA)
+    const b = at(drawn.leadingB)
+
+    expect(getLine('cloudTop')).toEqual(
+      a.map((value, index) =>
+        value === undefined || b[index] === undefined
+          ? undefined
+          : Math.max(value, b[index])
+      )
+    )
+    expect(getLine('lagging')).toEqual([undefined, undefined, 10, 20, 30, 40])
+  })
+})
+
 describe('lines for the chart', () => {
   it('has one per target, with a value for each tested candle', () => {
     const average: ConditionTarget = {
@@ -474,16 +609,16 @@ function createHours(random: () => number, count: number): Candle[] {
   })
 }
 
-const toDays = (hours: Candle[]): Candle[] =>
-  Array.from({ length: Math.floor(hours.length / 24) }, (_, index) => {
-    const day = hours.slice(index * 24, (index + 1) * 24)
+const toDays = (hours: Candle[], size = 24): Candle[] =>
+  Array.from({ length: Math.floor(hours.length / size) }, (_, index) => {
+    const day = hours.slice(index * size, (index + 1) * size)
 
     return {
       time: day[0].time,
       open: day[0].open,
       high: Math.max(...day.map(({ high }) => high)),
       low: Math.min(...day.map(({ low }) => low)),
-      close: day[23].close,
+      close: day[size - 1].close,
       volume: 1
     }
   })
@@ -521,6 +656,62 @@ const everyKind = (): StrategyRule[] => [
       level: 'P'
     })
   ]),
+  buy(
+    [
+      when(
+        'below',
+        {
+          type: 'bollinger',
+          length: 6,
+          multiplier: 1,
+          band: 'lower',
+          timeframe: '1h'
+        },
+        false
+      ),
+      when(
+        'crossesAbove',
+        { type: 'rsi', length: 3, level: 40, timeframe: '1d' },
+        false
+      ),
+      when(
+        'crossesAbove',
+        {
+          type: 'macd',
+          fastLength: 3,
+          slowLength: 6,
+          signalLength: 3,
+          line: 'signal',
+          timeframe: '4h'
+        },
+        false
+      ),
+      when(
+        'crossesAbove',
+        {
+          type: 'ichimokuCross',
+          conversionPeriods: 3,
+          basePeriods: 8,
+          timeframe: '1h'
+        },
+        false
+      ),
+      when(
+        'crossesAbove',
+        {
+          type: 'ichimoku',
+          conversionPeriods: 3,
+          basePeriods: 5,
+          laggingPeriods: 8,
+          displacement: 5,
+          line: 'cloudTop',
+          timeframe: '1d'
+        },
+        false
+      )
+    ],
+    { minOptional: 1, size: { type: 'percentOfCash', value: 10 } }
+  ),
   sell([when('above', { type: 'averageCost', percent: 4 })], {
     size: { type: 'percentOfHolding', value: 50 }
   }),
@@ -538,13 +729,18 @@ describe('any prices', () => {
       const hours = createHours(random, 24 * 60)
       const daily = toDays(hours)
       const rules = everyKind()
-      const runWith = (candles: Candle[], larger: Candle[]) =>
+      const fourHours = toDays(hours, 4)
+      const runWith = (candles: Candle[], days: Candle[], fours: Candle[]) =>
         run(candles, rules, {
           start,
           feeRate: 0.001,
-          series: { timeframe: '1h', candles, larger: { '1d': larger } }
+          series: {
+            timeframe: '1h',
+            candles,
+            larger: { '1d': days, '4h': fours }
+          }
         })
-      const { trades } = runWith(hours, daily)
+      const { trades } = runWith(hours, daily, fourHours)
 
       for (let cutDay = 25; cutDay < 60; cutDay += 5) {
         const cut = START + cutDay * DAY + Math.floor(random() * 24) * HOUR
@@ -561,7 +757,8 @@ describe('any prices', () => {
               }
         const changed = runWith(
           hours.map(scramble(HOUR)),
-          daily.map(scramble(DAY))
+          daily.map(scramble(DAY)),
+          fourHours.map(scramble(4 * HOUR))
         )
         const isBefore = ({ time }: { time: number }) => time <= cut
         const expected = trades.filter(isBefore)
@@ -587,7 +784,7 @@ describe('any prices', () => {
         series: {
           timeframe: '1h',
           candles: hours,
-          larger: { '1d': toDays(hours) }
+          larger: { '1d': toDays(hours), '4h': toDays(hours, 4) }
         }
       })
       const last = trades.at(-1)

@@ -2,15 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 import {
   useIndicatorActions,
   useIndicatorOptions,
-  useLocale
+  useLocale,
+  useMoneyFormat
 } from '@/modules/services'
 import type {
+  BollingerSettings,
   IchimokuSettings,
   Indicator,
   IndicatorSettings,
+  MacdSettings,
   MovingAverageSettings,
   PivotLevelName,
-  PivotSettings
+  PivotSettings,
+  RsiSettings
 } from '@/types'
 
 type Tab = 'inputs' | 'style'
@@ -19,23 +23,26 @@ function NumberRow({
   label,
   value,
   limits,
+  isDecimal = false,
   onChange
 }: {
   label: string
   value: number
   limits: { min: number; max: number }
+  isDecimal?: boolean
   onChange: (value: number) => void
 }) {
+  const { parseDecimal } = useMoneyFormat()
   const [text, setText] = useState(String(value))
 
   const handleChange = (next: string) => {
-    const parsed = Number(next)
+    const parsed = parseDecimal(next)
 
     setText(next)
 
     if (
-      next.trim() !== '' &&
-      Number.isInteger(parsed) &&
+      Number.isFinite(parsed) &&
+      (isDecimal || Number.isInteger(parsed)) &&
       parsed >= limits.min &&
       parsed <= limits.max
     ) {
@@ -47,7 +54,7 @@ function NumberRow({
     <label className="indicator-row">
       <span>{label}</span>
       <input
-        inputMode={limits.min < 0 ? 'text' : 'numeric'}
+        inputMode={limits.min < 0 ? 'text' : isDecimal ? 'decimal' : 'numeric'}
         autoComplete="off"
         value={text}
         onChange={(event) => handleChange(event.target.value)}
@@ -192,6 +199,210 @@ function MovingAverageFields({
         value={settings.offset}
         limits={limits.offset}
         onChange={(offset) => onChange({ offset })}
+      />
+    </>
+  )
+}
+
+function BollingerFields({
+  tab,
+  settings,
+  onChange
+}: {
+  tab: Tab
+  settings: BollingerSettings
+  onChange: (changes: Partial<BollingerSettings>) => void
+}) {
+  const label = useLabels()
+  const { limits, sources } = useIndicatorOptions()
+
+  if (tab === 'style') {
+    const colors = [
+      ['basisColor', 'basis'],
+      ['upperColor', 'upperBand'],
+      ['lowerColor', 'lowerBand'],
+      ['fillColor', 'background']
+    ] as const
+
+    return (
+      <>
+        {colors.map(([key, name]) => (
+          <ColorRow
+            key={key}
+            label={label(`fields.${name}`)}
+            value={settings[key]}
+            onChange={(color) => onChange({ [key]: color })}
+          />
+        ))}
+        <NumberRow
+          label={label('fields.lineWidth')}
+          value={settings.lineWidth}
+          limits={limits.lineWidth}
+          onChange={(lineWidth) => onChange({ lineWidth })}
+        />
+      </>
+    )
+  }
+
+  return (
+    <>
+      <NumberRow
+        label={label('fields.length')}
+        value={settings.length}
+        limits={limits.length}
+        onChange={(length) => onChange({ length })}
+      />
+      <SelectRow
+        label={label('fields.source')}
+        value={settings.source}
+        options={sources}
+        getOptionLabel={(option) => label(`sources.${option}`)}
+        onChange={(source) => onChange({ source })}
+      />
+      <NumberRow
+        label={label('fields.multiplier')}
+        value={settings.multiplier}
+        limits={limits.multiplier}
+        isDecimal
+        onChange={(multiplier) => onChange({ multiplier })}
+      />
+      <NumberRow
+        label={label('fields.offset')}
+        value={settings.offset}
+        limits={limits.offset}
+        onChange={(offset) => onChange({ offset })}
+      />
+    </>
+  )
+}
+
+function RsiFields({
+  tab,
+  settings,
+  onChange
+}: {
+  tab: Tab
+  settings: RsiSettings
+  onChange: (changes: Partial<RsiSettings>) => void
+}) {
+  const label = useLabels()
+  const { limits, sources } = useIndicatorOptions()
+
+  if (tab === 'style') {
+    return (
+      <>
+        <ColorRow
+          label={label('fields.color')}
+          value={settings.color}
+          onChange={(color) => onChange({ color })}
+        />
+        <ColorRow
+          label={label('fields.levels')}
+          value={settings.levelsColor}
+          onChange={(levelsColor) => onChange({ levelsColor })}
+        />
+        <NumberRow
+          label={label('fields.lineWidth')}
+          value={settings.lineWidth}
+          limits={limits.lineWidth}
+          onChange={(lineWidth) => onChange({ lineWidth })}
+        />
+      </>
+    )
+  }
+
+  return (
+    <>
+      <NumberRow
+        label={label('fields.length')}
+        value={settings.length}
+        limits={limits.oscillatorLength}
+        onChange={(length) => onChange({ length })}
+      />
+      <SelectRow
+        label={label('fields.source')}
+        value={settings.source}
+        options={sources}
+        getOptionLabel={(option) => label(`sources.${option}`)}
+        onChange={(source) => onChange({ source })}
+      />
+      <NumberRow
+        label={label('fields.upperLevel')}
+        value={settings.upperLevel}
+        limits={limits.oscillatorLevel}
+        isDecimal
+        onChange={(upperLevel) => onChange({ upperLevel })}
+      />
+      <NumberRow
+        label={label('fields.lowerLevel')}
+        value={settings.lowerLevel}
+        limits={limits.oscillatorLevel}
+        isDecimal
+        onChange={(lowerLevel) => onChange({ lowerLevel })}
+      />
+    </>
+  )
+}
+
+function MacdFields({
+  tab,
+  settings,
+  onChange
+}: {
+  tab: Tab
+  settings: MacdSettings
+  onChange: (changes: Partial<MacdSettings>) => void
+}) {
+  const label = useLabels()
+  const { limits, sources } = useIndicatorOptions()
+
+  if (tab === 'style') {
+    const colors = [
+      ['macdColor', 'macdLine'],
+      ['signalColor', 'signalLine'],
+      ['histogramUpColor', 'histogramUp'],
+      ['histogramDownColor', 'histogramDown']
+    ] as const
+
+    return (
+      <>
+        {colors.map(([key, name]) => (
+          <ColorRow
+            key={key}
+            label={label(`fields.${name}`)}
+            value={settings[key]}
+            onChange={(color) => onChange({ [key]: color })}
+          />
+        ))}
+        <NumberRow
+          label={label('fields.lineWidth')}
+          value={settings.lineWidth}
+          limits={limits.lineWidth}
+          onChange={(lineWidth) => onChange({ lineWidth })}
+        />
+      </>
+    )
+  }
+
+  const lengths = ['fastLength', 'slowLength', 'signalLength'] as const
+
+  return (
+    <>
+      {lengths.map((name) => (
+        <NumberRow
+          key={name}
+          label={label(`fields.${name}`)}
+          value={settings[name]}
+          limits={limits.oscillatorLength}
+          onChange={(value) => onChange({ [name]: value })}
+        />
+      ))}
+      <SelectRow
+        label={label('fields.source')}
+        value={settings.source}
+        options={sources}
+        getOptionLabel={(option) => label(`sources.${option}`)}
+        onChange={(source) => onChange({ source })}
       />
     </>
   )
@@ -450,6 +661,27 @@ export default function IndicatorSettingsDialog({
       >
         {indicator.type === 'movingAverage' && (
           <MovingAverageFields
+            tab={tab}
+            settings={indicator.settings}
+            onChange={change}
+          />
+        )}
+        {indicator.type === 'bollinger' && (
+          <BollingerFields
+            tab={tab}
+            settings={indicator.settings}
+            onChange={change}
+          />
+        )}
+        {indicator.type === 'rsi' && (
+          <RsiFields
+            tab={tab}
+            settings={indicator.settings}
+            onChange={change}
+          />
+        )}
+        {indicator.type === 'macd' && (
+          <MacdFields
             tab={tab}
             settings={indicator.settings}
             onChange={change}

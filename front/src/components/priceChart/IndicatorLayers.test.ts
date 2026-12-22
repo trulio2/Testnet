@@ -7,12 +7,17 @@ import type {
   PivotPeriodLevels
 } from '@/types'
 import {
+  computeBollinger,
   computeIchimoku,
+  computeMacd,
   computeMovingAverage,
+  computeRsi,
   createDefaultSettings
 } from '@/utils'
+import type { ChartPane } from './ChartPanes'
 import { type PivotDrawOptions, PivotsPrimitive } from './chartPrimitives'
 import { IndicatorLayers } from './IndicatorLayers'
+import { toHistogramData } from './oscillators'
 
 const candle = (time: number, close = 100): Candle => ({
   time,
@@ -57,31 +62,50 @@ function setup(periods: PivotPeriodLevels[] = []) {
     attachPrimitive: ReturnType<typeof vi.fn>
     detachPrimitive: ReturnType<typeof vi.fn>
   }[] = []
+  const createSeries = vi.fn(() => {
+    const line = {
+      setData: vi.fn(),
+      applyOptions: vi.fn(),
+      attachPrimitive: vi.fn(),
+      detachPrimitive: vi.fn(),
+      createPriceLine: vi.fn(() => ({ applyOptions: vi.fn() }))
+    }
+
+    lines.push(line)
+
+    return line
+  })
   const chart = {
-    addLineSeries: vi.fn(() => {
-      const line = {
-        setData: vi.fn(),
-        applyOptions: vi.fn(),
-        attachPrimitive: vi.fn(),
-        detachPrimitive: vi.fn()
-      }
-
-      lines.push(line)
-
-      return line
-    }),
+    addLineSeries: createSeries,
     removeSeries: vi.fn()
+  }
+  const paneLegend = vi.fn()
+  const panes = {
+    add: vi.fn((): ChartPane => ({
+      chart: {
+        addLineSeries: createSeries,
+        addHistogramSeries: createSeries
+      } as unknown as IChartApi,
+      link: vi.fn(),
+      setLegend: paneLegend
+    })),
+    remove: vi.fn(),
+    sync: vi.fn()
   }
   const candleSeries = { attachPrimitive: vi.fn(), detachPrimitive: vi.fn() }
   const computations: IndicatorComputations = {
     computeMovingAverage,
     computeIchimoku,
+    computeBollinger,
+    computeRsi,
+    computeMacd,
     loadPivotLevels: async () => periods,
     getTimeframeSeconds: () => 50
   }
   const layers = new IndicatorLayers(
     chart as unknown as IChartApi,
     candleSeries as unknown as ISeriesApi<'Candlestick'>,
+    panes,
     computations,
     '11px mono'
   )
@@ -89,12 +113,15 @@ function setup(periods: PivotPeriodLevels[] = []) {
   layers.setContext({
     symbol: 'BTCUSD',
     timeframe: '1m',
-    formatPrice: String
+    priceDecimals: 2,
+    formatPrice: String,
+    formatNumber: (value, decimals) => value.toFixed(decimals),
+    getLabel: ({ type }) => type
   })
 
   const lastData = (index: number) => lines[index].setData.mock.lastCall?.[0]
 
-  return { layers, chart, candleSeries, lines, lastData }
+  return { layers, chart, candleSeries, lines, lastData, panes, paneLegend }
 }
 
 describe('IndicatorLayers', () => {
@@ -196,6 +223,120 @@ describe('IndicatorLayers', () => {
       { time: 120, value: 10 },
       { time: 180, value: 20 }
     ])
+  })
+
+  it('fills between the bands of Bollinger', () => {
+    const { layers, chart, lines, lastData } = setup()
+    const bollinger: Indicator = {
+      id: 4,
+      type: 'bollinger',
+      visible: true,
+      settings: { ...createDefaultSettings('bollinger'), length: 2 }
+    }
+
+    layers.setCandles([candle(60, 10), candle(120, 20)])
+    layers.setIndicators([bollinger])
+
+    expect(lines[0].attachPrimitive).toHaveBeenCalledTimes(1)
+    expect([0, 1, 2].map((index) => lastData(index)[0].value)).toEqual([
+      25, 15, 5
+    ])
+
+    layers.setIndicators([])
+
+    expect(lines[0].detachPrimitive).toHaveBeenCalledTimes(1)
+    expect(chart.removeSeries).toHaveBeenCalledTimes(3)
+  })
+
+  describe('below the candles', () => {
+    const rsi = (visible = true): Indicator => ({
+      id: 5,
+      type: 'rsi',
+      visible,
+      settings: { ...createDefaultSettings('rsi'), length: 2 }
+    })
+    const macd = (): Indicator => ({
+      id: 6,
+      type: 'macd',
+      visible: true,
+      settings: {
+        ...createDefaultSettings('macd'),
+        fastLength: 1,
+        slowLength: 2,
+        signalLength: 1
+      }
+    })
+    const candles = [candle(60, 10), candle(120, 13), candle(180, 12)]
+
+    it('has a point for every candle, so it lines up with them', () => {
+      const { layers, chart, lastData, panes } = setup()
+
+      layers.setCandles(candles)
+      layers.setIndicators([rsi()])
+
+      expect(panes.add).toHaveBeenCalledWith(5)
+      expect(chart.removeSeries).not.toHaveBeenCalled()
+      expect(lastData(0)).toEqual([
+        { time: 60 },
+        { time: 120 },
+        { time: 180, value: 75 }
+      ])
+      expect(panes.sync).toHaveBeenCalled()
+    })
+
+    it('shows the values of the last candle or the one pointed at', () => {
+      const { layers, paneLegend } = setup()
+
+      layers.setCandles(candles)
+      layers.setIndicators([rsi()])
+
+      const { color } = createDefaultSettings('rsi')
+
+      expect(paneLegend).toHaveBeenLastCalledWith('rsi', [
+        { color, text: '75.00' }
+      ])
+
+      layers.setHovered(0)
+
+      expect(paneLegend).toHaveBeenLastCalledWith('rsi', [{ color, text: '—' }])
+    })
+
+    it('fades the bars of the histogram while they shrink', () => {
+      const values = [undefined, 1, 3, 2, -1, -2, -1]
+      const data = toHistogramData(
+        values.map((_, index) => candle(index)),
+        values,
+        { histogramUpColor: '#00ff00', histogramDownColor: '#ff0000' }
+      )
+
+      expect(data.map((bar) => ('color' in bar ? bar.color : null))).toEqual([
+        null,
+        '#00ff00',
+        '#00ff00',
+        '#00ff0080',
+        '#ff0000',
+        '#ff0000',
+        '#ff000080'
+      ])
+    })
+
+    it('closes while hidden and opens again', () => {
+      const { layers, panes } = setup()
+
+      layers.setCandles(candles)
+      layers.setIndicators([rsi(), macd()])
+      layers.setIndicators([rsi(false), macd()])
+
+      expect(panes.remove).toHaveBeenCalledTimes(1)
+
+      layers.setIndicators([rsi(), macd()])
+
+      expect(panes.add).toHaveBeenCalledTimes(3)
+
+      layers.dispose()
+
+      expect(panes.remove).toHaveBeenCalledTimes(3)
+    })
   })
 
   it('detaches and removes everything on dispose', () => {

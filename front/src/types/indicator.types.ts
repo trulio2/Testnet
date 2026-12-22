@@ -1,6 +1,10 @@
 import type { Candle, SymbolId, Timeframe } from './market.types'
 
-export type IndicatorType = 'movingAverage' | 'ichimoku' | 'pivots'
+export type IndicatorType =
+  'movingAverage' | 'bollinger' | 'ichimoku' | 'pivots' | 'rsi' | 'macd'
+
+// Not in prices, so these are drawn below the candles, each on its own scale.
+export type OscillatorType = 'rsi' | 'macd'
 
 export type MovingAverageMethod = 'sma' | 'ema' | 'wma'
 
@@ -43,6 +47,41 @@ export interface IchimokuSettings {
   lineWidth: number
 }
 
+export interface BollingerSettings {
+  length: number
+  // How many standard deviations the bands are from the average.
+  multiplier: number
+  source: PriceSource
+  offset: number
+  basisColor: string
+  upperColor: string
+  lowerColor: string
+  fillColor: string
+  lineWidth: number
+}
+
+export interface RsiSettings {
+  length: number
+  source: PriceSource
+  upperLevel: number
+  lowerLevel: number
+  color: string
+  levelsColor: string
+  lineWidth: number
+}
+
+export interface MacdSettings {
+  fastLength: number
+  slowLength: number
+  signalLength: number
+  source: PriceSource
+  macdColor: string
+  signalColor: string
+  histogramUpColor: string
+  histogramDownColor: string
+  lineWidth: number
+}
+
 export interface PivotLevelStyle {
   color: string
   visible: boolean
@@ -61,8 +100,11 @@ export interface PivotSettings {
 
 export interface IndicatorSettingsByType {
   movingAverage: MovingAverageSettings
+  bollinger: BollingerSettings
   ichimoku: IchimokuSettings
   pivots: PivotSettings
+  rsi: RsiSettings
+  macd: MacdSettings
 }
 
 export type Indicator = {
@@ -89,6 +131,21 @@ export interface IchimokuLines {
   leadingB: LinePoint[]
 }
 
+export interface BollingerLines {
+  upper: LinePoint[]
+  basis: LinePoint[]
+  lower: LinePoint[]
+}
+
+// One for each candle, undefined where there aren't enough before it.
+export type CandleValues = (number | undefined)[]
+
+export interface MacdValues {
+  macd: CandleValues
+  signal: CandleValues
+  histogram: CandleValues
+}
+
 export type PivotLevels = Partial<Record<PivotLevelName, number>>
 
 export interface PivotPeriodLevels {
@@ -108,6 +165,13 @@ export interface IndicatorComputations {
     candles: Candle[],
     timeframe: Timeframe
   ): IchimokuLines
+  computeBollinger(
+    settings: BollingerSettings,
+    candles: Candle[],
+    timeframe: Timeframe
+  ): BollingerLines
+  computeRsi(settings: RsiSettings, candles: Candle[]): CandleValues
+  computeMacd(settings: MacdSettings, candles: Candle[]): MacdValues
   loadPivotLevels(
     symbol: SymbolId,
     settings: PivotSettings,

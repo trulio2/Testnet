@@ -18,7 +18,7 @@ import {
   markActed,
   type Signal
 } from '../backtest/backtest.rules'
-import type { PriceSeries } from '../backtest/backtest.series'
+import { hasValues, type PriceSeries } from '../backtest/backtest.series'
 
 const MAX_TRADES = 200
 // A candle checked later than this fills at the price it would have had, not at a
@@ -251,7 +251,7 @@ export function advanceStrategy(
   for (const { id, target } of rules.flatMap((rule) => rule.conditions)) {
     if (
       target.type !== 'averageCost' &&
-      values.get(id)?.[lastFinished] === undefined
+      !hasValues(values.get(id), lastFinished)
     ) {
       missing.set(JSON.stringify(target), target)
     }

@@ -93,6 +93,19 @@ function createBaseChart(container: HTMLElement): IChartApi {
   })
 }
 
+// A smaller one below the candles. Which of them shows the time is up to its owner.
+export function createPaneChart(container: HTMLElement): IChartApi {
+  const chart = createBaseChart(container)
+
+  // The chart above it already shows the logo.
+  chart.applyOptions({
+    layout: { attributionLogo: false },
+    timeScale: { visible: false }
+  })
+
+  return chart
+}
+
 // Candles with volume below them, in the app's colors.
 export function createCandleChart(container: HTMLElement): CandleChart {
   const upColor = readToken('--dash-green')

@@ -76,13 +76,37 @@ export const en: ITranslations = {
       removeCondition: 'Remove condition',
       needs: { required: 'Required', optional: 'Optional' },
       comparisons: {
-        below: 'Price is below',
-        above: 'Price is above',
-        crossesBelow: 'Price crosses below',
-        crossesAbove: 'Price crosses above'
+        below: 'is below',
+        above: 'is above',
+        crossesBelow: 'crosses below',
+        crossesAbove: 'crosses above'
       },
+      subjects: {
+        price: 'Price',
+        rsi: 'RSI',
+        macd: 'MACD',
+        ichimokuCross: 'Ichimoku conversion line'
+      },
+      bollingerBands: {
+        lower: 'lower band',
+        basis: 'middle band',
+        upper: 'upper band'
+      },
+      ichimokuLines: {
+        cloudTop: 'top of the cloud',
+        cloudBottom: 'bottom of the cloud',
+        conversion: 'conversion line',
+        base: 'base line',
+        leadingA: 'leading span A',
+        leadingB: 'leading span B',
+        lagging: 'price at the lagging span'
+      },
+      macdLines: { signal: 'signal line', zero: 'zero' },
+      baseLine: 'base line',
       targets: {
         movingAverage: 'moving average',
+        bollinger: 'Bollinger band',
+        ichimoku: 'Ichimoku',
         pivot: 'pivot level',
         price: 'fixed price',
         averageCost: 'my average buy price'
@@ -91,7 +115,15 @@ export const en: ITranslations = {
         movingAverage: '{method} {length} ({timeframe})',
         pivot: '{type} {level} ({period})',
         averageCost: 'average buy price {percent}%',
-        optional: 'at least {count} of ({conditions})'
+        optional: 'at least {count} of ({conditions})',
+        bollinger: 'Bollinger {band} {length}, {multiplier} ({timeframe})',
+        ichimoku: 'Ichimoku {line} {periods} ({timeframe})',
+        ichimokuCross:
+          'Ichimoku conversion {conversion} and base {base} ({timeframe})',
+        conversionLine: 'Ichimoku conversion line {periods} ({timeframe})',
+        baseLine: 'base line {periods}',
+        rsi: 'RSI {length} ({timeframe})',
+        macd: 'MACD {periods} ({timeframe})'
       },
       atLeast: 'At least',
       ofOptional: 'of the optional conditions ({count}) must be true',
@@ -115,7 +147,21 @@ export const en: ITranslations = {
         percent: 'Percent above or below',
         method: 'Average type',
         length: 'Average length',
-        averageTimeframe: 'Average candle size',
+        averageTimeframe: 'Candle size',
+        subject: 'What to check',
+        rsiLength: 'RSI length',
+        rsiLevel: 'RSI level',
+        deviations: 'deviations',
+        band: 'Band',
+        line: 'Line',
+        fast: 'fast',
+        slow: 'slow',
+        signal: 'signal',
+        conversion: 'conversion',
+        base: 'base',
+        leadingB: 'span B',
+        displacement: 'displacement',
+        periods: 'length',
         pivotPeriod: 'Pivot period',
         pivotType: 'Pivot type',
         level: 'Pivot level',
@@ -144,8 +190,9 @@ export const en: ITranslations = {
         tooManyOptional: 'This needs more optional conditions than there are.',
         invalidNumber: 'One of these numbers is not valid.',
         timeframeTooSmall:
-          'The average needs candles at least as large as the ones being tested.',
-        unknownLevel: 'This pivot type does not have this level.'
+          'The indicator needs candles at least as large as the ones being tested.',
+        unknownLevel: 'This pivot type does not have this level.',
+        fastNotShorter: 'The fast length must be smaller than the slow one.'
       },
       results: 'Backtest results',
       empty: 'Run the backtest to see how the strategy would have done.',
@@ -417,8 +464,19 @@ export const en: ITranslations = {
       ok: 'Ok',
       names: {
         movingAverage: 'Moving Average',
+        bollinger: 'Bollinger Bands',
         ichimoku: 'Ichimoku Cloud',
-        pivots: 'Pivots'
+        pivots: 'Pivots',
+        rsi: 'Relative Strength Index (RSI)',
+        macd: 'MACD'
+      },
+      shortNames: {
+        movingAverage: 'MA',
+        bollinger: 'BB',
+        ichimoku: 'Ichimoku Cloud',
+        pivots: 'Pivots',
+        rsi: 'RSI',
+        macd: 'MACD'
       },
       tabs: { inputs: 'Inputs', style: 'Style' },
       methods: { sma: 'Simple', ema: 'Exponential', wma: 'Weighted' },
@@ -465,6 +523,20 @@ export const en: ITranslations = {
         leadingSpanB: 'Leading Span B',
         cloudUp: 'Cloud, span A above',
         cloudDown: 'Cloud, span B above',
+        multiplier: 'Standard Deviations',
+        basis: 'Basis',
+        upperBand: 'Upper Band',
+        lowerBand: 'Lower Band',
+        background: 'Background',
+        upperLevel: 'Upper Level',
+        lowerLevel: 'Lower Level',
+        fastLength: 'Fast Length',
+        slowLength: 'Slow Length',
+        signalLength: 'Signal Length',
+        macdLine: 'MACD Line',
+        signalLine: 'Signal Line',
+        histogramUp: 'Histogram, above zero',
+        histogramDown: 'Histogram, below zero',
         type: 'Type',
         pivotsTimeframe: 'Pivots Timeframe',
         pivotsBack: 'Number of Pivots Back',

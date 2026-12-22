@@ -25,6 +25,7 @@ import {
   IndicatorsService,
   useIndicatorActions,
   useIndicatorComputations,
+  useIndicatorLabel,
   useIndicatorLegendCollapsed,
   useIndicatorOptions,
   useIndicators
@@ -128,6 +129,7 @@ export {
   useIsPaused,
   useIndicatorActions,
   useIndicatorComputations,
+  useIndicatorLabel,
   useIndicatorLegendCollapsed,
   useIndicatorOptions,
   useIndicators,

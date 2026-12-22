@@ -86,6 +86,8 @@ export function useSymbol(symbol: SymbolId) {
 
     return {
       config,
+      formatNumber: (value: number, decimals: number) =>
+        formatDecimal(value, decimals, locale),
       formatPrice: (value: number) =>
         formatDecimal(value, config.priceDecimals, locale),
       formatQty: (value: number) =>

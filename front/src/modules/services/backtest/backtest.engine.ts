@@ -21,7 +21,7 @@ import {
   type Signal,
   type StrategyMarket
 } from './backtest.rules'
-import type { PriceSeries } from './backtest.series'
+import { hasValues, type PriceSeries } from './backtest.series'
 import { getStats } from './backtest.stats'
 
 export interface BacktestInput extends BacktestCosts {
@@ -58,19 +58,22 @@ export function runBacktest({
   for (const condition of rules.flatMap((rule) => rule.conditions)) {
     if (condition.target.type === 'averageCost') continue
 
-    const targets = values.get(condition.id) ?? []
-    const from = targets.findIndex(
-      (value, index) =>
+    const compared = values.get(condition.id)
+    const from = candles.findIndex(
+      (_, index) =>
         index >= firstIndex &&
-        value !== undefined &&
-        (!isCross(condition) || targets[index - 1] !== undefined)
+        hasValues(compared, index) &&
+        (!isCross(condition) || hasValues(compared, index - 1))
     )
 
     // Conditions can share one, such as a buy above and a sell below an average.
-    if (firstIndex !== -1) {
+    if (firstIndex !== -1 && compared) {
+      const { subject, target } = compared
+
       targetLines.set(JSON.stringify(condition.target), {
         target: condition.target,
-        values: targets.slice(firstIndex)
+        values: target.slice(firstIndex),
+        ...(subject && { subject: subject.slice(firstIndex) })
       })
     }
 

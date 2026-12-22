@@ -1,13 +1,18 @@
 import type {
   BuySize,
+  BollingerBand,
   Comparison,
-  ConditionTarget,
+  ConditionSubject,
+  IchimokuLine,
+  MacdLine,
+  PriceTargetType,
   RuleRepeat,
   SellSize,
   StrategyProblemReason,
   StrategyTemplate
 } from './backtest.types'
 import type { HistoryFailure, HistorySource } from './history.types'
+import type { IndicatorType } from './indicator.types'
 import type { TradeSide } from './market.types'
 
 export type Locale = 'en' | 'pt'
@@ -63,9 +68,24 @@ interface IComponents {
     removeCondition: string
     needs: Record<'required' | 'optional', string>
     comparisons: Record<Comparison, string>
-    targets: Record<ConditionTarget['type'], string>
+    subjects: Record<ConditionSubject, string>
+    targets: Record<PriceTargetType, string>
+    bollingerBands: Record<BollingerBand, string>
+    ichimokuLines: Record<IchimokuLine, string>
+    macdLines: Record<MacdLine, string>
+    baseLine: string
     descriptions: Record<
-      'movingAverage' | 'pivot' | 'averageCost' | 'optional',
+      | 'movingAverage'
+      | 'pivot'
+      | 'averageCost'
+      | 'optional'
+      | 'bollinger'
+      | 'ichimoku'
+      | 'ichimokuCross'
+      | 'conversionLine'
+      | 'baseLine'
+      | 'rsi'
+      | 'macd',
       string
     >
     atLeast: string
@@ -82,6 +102,20 @@ interface IComponents {
       method: string
       length: string
       averageTimeframe: string
+      subject: string
+      rsiLength: string
+      rsiLevel: string
+      deviations: string
+      band: string
+      line: string
+      fast: string
+      slow: string
+      signal: string
+      conversion: string
+      base: string
+      leadingB: string
+      displacement: string
+      periods: string
       pivotPeriod: string
       pivotType: string
       level: string
@@ -335,7 +369,8 @@ interface IComponents {
     defaults: string
     cancel: string
     ok: string
-    names: Record<'movingAverage' | 'ichimoku' | 'pivots', string>
+    names: Record<IndicatorType, string>
+    shortNames: Record<IndicatorType, string>
     tabs: Record<'inputs' | 'style', string>
     methods: Record<'sma' | 'ema' | 'wma', string>
     sources: Record<
@@ -366,6 +401,20 @@ interface IComponents {
       leadingSpanB: string
       cloudUp: string
       cloudDown: string
+      multiplier: string
+      basis: string
+      upperBand: string
+      lowerBand: string
+      background: string
+      upperLevel: string
+      lowerLevel: string
+      fastLength: string
+      slowLength: string
+      signalLength: string
+      macdLine: string
+      signalLine: string
+      histogramUp: string
+      histogramDown: string
       type: string
       pivotsTimeframe: string
       pivotsBack: string

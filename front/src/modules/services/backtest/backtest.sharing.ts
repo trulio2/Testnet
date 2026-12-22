@@ -1,7 +1,10 @@
 import type {
   AverageTimeframe,
+  BollingerBand,
   BuySize,
   ConditionTarget,
+  IchimokuLine,
+  MacdLine,
   PivotPeriod,
   RuleRepeat,
   SellSize,
@@ -21,7 +24,13 @@ import {
   SYMBOLS,
   TIMEFRAME_SECONDS
 } from '@/utils'
-import { COMPARISONS, STRATEGY_TEMPLATES } from './backtest.strategies'
+import {
+  BOLLINGER_BANDS,
+  COMPARISONS,
+  ICHIMOKU_LINES,
+  MACD_LINES,
+  STRATEGY_TEMPLATES
+} from './backtest.strategies'
 import { getStrategyProblems } from './backtest.validation'
 
 export const MAX_NAME_LENGTH = 60
@@ -50,7 +59,12 @@ const TARGET_TYPES: ConditionTarget['type'][] = [
   'price',
   'movingAverage',
   'pivot',
-  'averageCost'
+  'averageCost',
+  'bollinger',
+  'ichimoku',
+  'ichimokuCross',
+  'rsi',
+  'macd'
 ]
 
 type Fields = Record<string, unknown>
@@ -95,6 +109,7 @@ function toOption<T>(value: unknown, options: T[]): T {
 function toTarget(value: unknown): ConditionTarget {
   const fields = toFields(value)
   const type = toOption(fields.type, TARGET_TYPES)
+  const getTimeframe = () => toOption(fields.timeframe, AVERAGE_TIMEFRAMES)
 
   switch (type) {
     case 'price':
@@ -106,7 +121,48 @@ function toTarget(value: unknown): ConditionTarget {
         type,
         method: toOption(fields.method, MOVING_AVERAGE_METHODS),
         length: toNumber(fields.length),
-        timeframe: toOption(fields.timeframe, AVERAGE_TIMEFRAMES)
+        timeframe: getTimeframe()
+      }
+    case 'bollinger':
+      return {
+        type,
+        length: toNumber(fields.length),
+        multiplier: toNumber(fields.multiplier),
+        band: toOption<BollingerBand>(fields.band, BOLLINGER_BANDS),
+        timeframe: getTimeframe()
+      }
+    case 'ichimoku':
+      return {
+        type,
+        conversionPeriods: toNumber(fields.conversionPeriods),
+        basePeriods: toNumber(fields.basePeriods),
+        laggingPeriods: toNumber(fields.laggingPeriods),
+        displacement: toNumber(fields.displacement),
+        line: toOption<IchimokuLine>(fields.line, ICHIMOKU_LINES),
+        timeframe: getTimeframe()
+      }
+    case 'ichimokuCross':
+      return {
+        type,
+        conversionPeriods: toNumber(fields.conversionPeriods),
+        basePeriods: toNumber(fields.basePeriods),
+        timeframe: getTimeframe()
+      }
+    case 'rsi':
+      return {
+        type,
+        length: toNumber(fields.length),
+        level: toNumber(fields.level),
+        timeframe: getTimeframe()
+      }
+    case 'macd':
+      return {
+        type,
+        fastLength: toNumber(fields.fastLength),
+        slowLength: toNumber(fields.slowLength),
+        signalLength: toNumber(fields.signalLength),
+        line: toOption<MacdLine>(fields.line, MACD_LINES),
+        timeframe: getTimeframe()
       }
     default:
       return {

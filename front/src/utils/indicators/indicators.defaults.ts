@@ -2,6 +2,7 @@ import type {
   IndicatorSettingsByType,
   IndicatorType,
   MovingAverageMethod,
+  OscillatorType,
   PivotLabelsPosition,
   PivotLevelName,
   PivotLevelStyle,
@@ -63,9 +64,19 @@ export const INDICATOR_LIMITS = {
   length: { min: 1, max: 2000 },
   offset: { min: -500, max: 500 },
   ichimokuPeriods: { min: 1, max: 500 },
+  oscillatorLength: { min: 1, max: 500 },
+  oscillatorLevel: { min: 0, max: 100 },
+  multiplier: { min: 0.01, max: 50 },
   pivotsBack: { min: 1, max: 200 },
   lineWidth: { min: 1, max: 4 }
 }
+
+// The gap between two averages is much smaller than a price, so prices that need more
+// decimals need some more for it.
+export const getOscillatorDecimals = (
+  type: OscillatorType,
+  priceDecimals: number
+): number => (type === 'macd' && priceDecimals > 2 ? priceDecimals + 2 : 2)
 
 const PIVOT_COLOR = '#fb8c00'
 
@@ -88,6 +99,17 @@ export function createDefaultSettings<T extends IndicatorType>(
       source: 'close',
       offset: 0,
       color: '#2962ff',
+      lineWidth: 1
+    },
+    bollinger: {
+      length: 20,
+      multiplier: 2,
+      source: 'close',
+      offset: 0,
+      basisColor: '#2962ff',
+      upperColor: '#f23645',
+      lowerColor: '#089981',
+      fillColor: '#2196f3',
       lineWidth: 1
     },
     ichimoku: {
@@ -113,6 +135,26 @@ export function createDefaultSettings<T extends IndicatorType>(
       labelsPosition: 'left',
       lineWidth: 1,
       levels: createPivotLevels()
+    },
+    rsi: {
+      length: 14,
+      source: 'close',
+      upperLevel: 70,
+      lowerLevel: 30,
+      color: '#7e57c2',
+      levelsColor: '#787b86',
+      lineWidth: 1
+    },
+    macd: {
+      fastLength: 12,
+      slowLength: 26,
+      signalLength: 9,
+      source: 'close',
+      macdColor: '#2962ff',
+      signalColor: '#ff6d00',
+      histogramUpColor: '#26a69a',
+      histogramDownColor: '#ff5252',
+      lineWidth: 1
     }
   }
 

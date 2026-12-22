@@ -8,27 +8,42 @@ import type {
   UTCTimestamp
 } from 'lightweight-charts'
 import type {
+  BollingerSettings,
   Candle,
   IchimokuSettings,
   Indicator,
   IndicatorComputations,
   LinePoint,
+  MacdSettings,
   MovingAverageSettings,
   PivotLevelName,
   PivotPeriodLevels,
   PivotSettings,
+  RsiSettings,
   SymbolId,
   Timeframe
 } from '@/types'
+import { getOscillatorDecimals } from '@/utils'
+import type { ChartPanes } from './ChartPanes'
 import {
+  type CloudPoint,
   CloudPrimitive,
   type PivotSegment,
   PivotsPrimitive
 } from './chartPrimitives'
+import { MacdPane, RsiPane } from './oscillators'
 
 const REFRESH_INTERVAL_MS = 1000
 
 type Line = ISeriesApi<'Line'>
+
+interface BollingerLayer {
+  type: 'bollinger'
+  upper: Line
+  basis: Line
+  lower: Line
+  fill: CloudPrimitive
+}
 
 interface IchimokuLayer {
   type: 'ichimoku'
@@ -51,12 +66,48 @@ interface PivotsLayer {
   request: number
 }
 
-type Layer = IchimokuLayer | MovingAverageLayer | PivotsLayer
+interface RsiLayer {
+  type: 'rsi'
+  view: RsiPane
+}
+
+interface MacdLayer {
+  type: 'macd'
+  view: MacdPane
+}
+
+type OscillatorLayer = RsiLayer | MacdLayer
+
+type OscillatorIndicator = Extract<Indicator, { type: 'rsi' | 'macd' }>
+
+type Layer =
+  | BollingerLayer
+  | IchimokuLayer
+  | MovingAverageLayer
+  | OscillatorLayer
+  | PivotsLayer
 
 interface ChartContext {
   symbol: SymbolId
   timeframe: Timeframe
+  priceDecimals: number
   formatPrice: (price: number) => string
+  formatNumber: (value: number, decimals: number) => string
+  getLabel: (indicator: Indicator) => string
+}
+
+const isOscillator = (layer: Layer | undefined): layer is OscillatorLayer =>
+  layer?.type === 'rsi' || layer?.type === 'macd'
+
+// Between two lines drawn at the same times.
+function toCloudPoints(a: LinePoint[], b: LinePoint[]): CloudPoint[] {
+  const others = new Map(b.map((point) => [point.time, point.value]))
+
+  return a.flatMap(({ time, value }) => {
+    const other = others.get(time)
+
+    return other === undefined ? [] : [{ time, a: value, b: other }]
+  })
 }
 
 function toLineData(points: LinePoint[]): LineData<Time>[] {
@@ -137,10 +188,12 @@ export class IndicatorLayers {
   private candles: Candle[] = []
   private context: ChartContext | null = null
   private refreshTimer: ReturnType<typeof setTimeout> | null = null
+  private hoveredIndex: number | null = null
 
   constructor(
     private chart: IChartApi,
     private candleSeries: ISeriesApi<'Candlestick'>,
+    private panes: Pick<ChartPanes, 'add' | 'remove' | 'sync'>,
     private computations: IndicatorComputations,
     private font: string
   ) {}
@@ -182,6 +235,12 @@ export class IndicatorLayers {
     this.refreshTimer ??= setTimeout(() => this.refresh(), REFRESH_INTERVAL_MS)
   }
 
+  // The candle whose values the panes show, or null for the last one.
+  public setHovered(index: number | null) {
+    this.hoveredIndex = index
+    this.updateLegends()
+  }
+
   public dispose() {
     this.clearRefreshTimer()
     this.layers.forEach((layer) => this.removeLayer(layer))
@@ -208,6 +267,17 @@ export class IndicatorLayers {
             indicator.visible
           )
           break
+        case 'bollinger':
+          this.renderBollinger(
+            indicator.id,
+            indicator.settings,
+            indicator.visible
+          )
+          break
+        case 'rsi':
+        case 'macd':
+          this.renderOscillator(indicator, this.context)
+          break
         case 'ichimoku':
           this.renderIchimoku(
             indicator.id,
@@ -223,6 +293,24 @@ export class IndicatorLayers {
           )
       }
     }
+
+    this.updateLegends()
+    this.panes.sync()
+  }
+
+  private updateLegends() {
+    const index = this.hoveredIndex ?? this.candles.length - 1
+
+    for (const indicator of this.indicators) {
+      const layer = this.layers.get(indicator.id)
+
+      if (!this.context || !isOscillator(layer)) continue
+
+      layer.view.pane.setLegend(
+        this.context.getLabel(indicator),
+        layer.view.getValues(index)
+      )
+    }
   }
 
   private createLine(): Line {
@@ -236,6 +324,13 @@ export class IndicatorLayers {
   private removeLayer(layer: Layer) {
     if (layer.type === 'movingAverage') {
       this.chart.removeSeries(layer.line)
+    } else if (isOscillator(layer)) {
+      this.panes.remove(layer.view.pane)
+    } else if (layer.type === 'bollinger') {
+      layer.upper.detachPrimitive(layer.fill)
+      this.chart.removeSeries(layer.upper)
+      this.chart.removeSeries(layer.basis)
+      this.chart.removeSeries(layer.lower)
     } else if (layer.type === 'ichimoku') {
       layer.leadingA.detachPrimitive(layer.cloud)
       this.chart.removeSeries(layer.conversion)
@@ -281,6 +376,101 @@ export class IndicatorLayers {
           )
         : []
     )
+  }
+
+  private renderBollinger(
+    id: number,
+    settings: BollingerSettings,
+    visible: boolean
+  ) {
+    const { context } = this
+
+    if (!context) return
+
+    let layer = this.layers.get(id) as BollingerLayer | undefined
+
+    if (!layer) {
+      layer = {
+        type: 'bollinger',
+        upper: this.createLine(),
+        basis: this.createLine(),
+        lower: this.createLine(),
+        fill: new CloudPrimitive()
+      }
+      layer.upper.attachPrimitive(layer.fill)
+      this.layers.set(id, layer)
+    }
+
+    const { basisColor, fillColor, lowerColor, upperColor } = settings
+    const lineWidth = settings.lineWidth as LineWidth
+
+    layer.upper.applyOptions({ color: upperColor, lineWidth, visible })
+    layer.basis.applyOptions({ color: basisColor, lineWidth, visible })
+    layer.lower.applyOptions({ color: lowerColor, lineWidth, visible })
+
+    const lines = visible
+      ? this.computations.computeBollinger(
+          settings,
+          this.candles,
+          context.timeframe
+        )
+      : { upper: [], basis: [], lower: [] }
+
+    layer.upper.setData(toLineData(lines.upper))
+    layer.basis.setData(toLineData(lines.basis))
+    layer.lower.setData(toLineData(lines.lower))
+    layer.fill.setData(
+      toCloudPoints(lines.upper, lines.lower),
+      fillColor,
+      fillColor
+    )
+  }
+
+  // Closed while hidden, which leaves its space to the candles.
+  private renderOscillator(
+    { id, settings, type, visible }: OscillatorIndicator,
+    { formatNumber, priceDecimals }: ChartContext
+  ) {
+    let layer = this.layers.get(id) as OscillatorLayer | undefined
+
+    if (!visible) {
+      if (layer) this.removeLayer(layer)
+
+      this.layers.delete(id)
+      return
+    }
+
+    if (!layer) {
+      const pane = this.panes.add(id)
+
+      layer =
+        type === 'rsi'
+          ? { type, view: new RsiPane(pane) }
+          : { type, view: new MacdPane(pane) }
+      this.layers.set(id, layer)
+    }
+
+    const decimals = getOscillatorDecimals(type, priceDecimals)
+
+    layer.view.setFormat((value) => formatNumber(value, decimals), decimals)
+
+    if (layer.type === 'rsi') {
+      const rsi = settings as RsiSettings
+
+      layer.view.setData(
+        this.candles,
+        this.computations.computeRsi(rsi, this.candles),
+        rsi
+      )
+    } else {
+      const macd = settings as MacdSettings
+
+      layer.view.setData(
+        this.candles,
+        this.computations.computeMacd(macd, this.candles),
+        macd
+      )
+    }
   }
 
   private renderIchimoku(
@@ -335,16 +525,8 @@ export class IndicatorLayers {
     layer.leadingA.setData(toLineData(lines.leadingA))
     layer.leadingB.setData(toLineData(lines.leadingB))
 
-    const spanB = new Map(
-      lines.leadingB.map((point) => [point.time, point.value])
-    )
-
     layer.cloud.setData(
-      lines.leadingA.flatMap(({ time, value }) => {
-        const b = spanB.get(time)
-
-        return b === undefined ? [] : [{ time, a: value, b }]
-      }),
+      toCloudPoints(lines.leadingA, lines.leadingB),
       settings.cloudUpColor,
       settings.cloudDownColor
     )

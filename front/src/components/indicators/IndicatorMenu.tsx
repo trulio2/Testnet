@@ -2,7 +2,14 @@ import { useState } from 'react'
 import { useIndicatorActions, useLocale } from '@/modules/services'
 import type { IndicatorType } from '@/types'
 
-const INDICATOR_TYPES: IndicatorType[] = ['movingAverage', 'ichimoku', 'pivots']
+const INDICATOR_TYPES: IndicatorType[] = [
+  'movingAverage',
+  'bollinger',
+  'ichimoku',
+  'pivots',
+  'rsi',
+  'macd'
+]
 
 export default function IndicatorMenu() {
   const { t } = useLocale()

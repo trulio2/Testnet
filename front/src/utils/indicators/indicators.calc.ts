@@ -1,8 +1,13 @@
 import type {
+  BollingerLines,
+  BollingerSettings,
   Candle,
+  CandleValues,
   IchimokuLines,
   IchimokuSettings,
   LinePoint,
+  MacdSettings,
+  MacdValues,
   MovingAverageSettings,
   PivotLevels,
   PivotPeriod,
@@ -10,6 +15,7 @@ import type {
   PivotTimeframe,
   PivotType,
   PriceSource,
+  RsiSettings,
   Timeframe
 } from '@/types'
 import { TIMEFRAME_SECONDS } from '../market/market.constants'
@@ -51,8 +57,8 @@ function getTimeAt(candles: Candle[], index: number, stepSeconds: number) {
 export function getMovingAverageValues(
   values: number[],
   { method, length }: Pick<MovingAverageSettings, 'method' | 'length'>
-): (number | undefined)[] {
-  const results: (number | undefined)[] = []
+): CandleValues {
+  const results: CandleValues = []
   let sum = 0
   let previousEma: number | undefined
 
@@ -87,19 +93,20 @@ export function getMovingAverageValues(
   return results
 }
 
-export function computeMovingAverage(
-  settings: MovingAverageSettings,
+const getSourceValues = (candles: Candle[], source: PriceSource) =>
+  candles.map((candle) => getSourceValue(candle, source))
+
+function toShiftedPoints(
+  values: CandleValues,
+  offset: number,
   candles: Candle[],
   timeframe: Timeframe
 ): LinePoint[] {
   const step = TIMEFRAME_SECONDS[timeframe]
-  const values = candles.map((candle) =>
-    getSourceValue(candle, settings.source)
-  )
   const points: LinePoint[] = []
 
-  getMovingAverageValues(values, settings).forEach((value, index) => {
-    const shifted = index + settings.offset
+  values.forEach((value, index) => {
+    const shifted = index + offset
 
     if (value === undefined || shifted < 0) return
 
@@ -109,8 +116,154 @@ export function computeMovingAverage(
   return points
 }
 
+export function computeMovingAverage(
+  settings: MovingAverageSettings,
+  candles: Candle[],
+  timeframe: Timeframe
+): LinePoint[] {
+  const values = getSourceValues(candles, settings.source)
+
+  return toShiftedPoints(
+    getMovingAverageValues(values, settings),
+    settings.offset,
+    candles,
+    timeframe
+  )
+}
+
+// A simple average with bands some standard deviations above and below it.
+export function getBollingerValues(
+  values: number[],
+  { length, multiplier }: Pick<BollingerSettings, 'length' | 'multiplier'>
+): Record<keyof BollingerLines, CandleValues> {
+  const basis = getMovingAverageValues(values, { method: 'sma', length })
+  const spreads = basis.map((average, index) => {
+    if (average === undefined) return undefined
+
+    let squares = 0
+
+    for (let i = index - length + 1; i <= index; i++) {
+      squares += (values[i] - average) ** 2
+    }
+
+    return Math.sqrt(squares / length) * multiplier
+  })
+  const getBand = (direction: 1 | -1) =>
+    basis.map((average, index) => {
+      const spread = spreads[index]
+
+      return average === undefined || spread === undefined
+        ? undefined
+        : average + direction * spread
+    })
+
+  return { upper: getBand(1), basis, lower: getBand(-1) }
+}
+
+export function computeBollinger(
+  settings: BollingerSettings,
+  candles: Candle[],
+  timeframe: Timeframe
+): BollingerLines {
+  const { basis, lower, upper } = getBollingerValues(
+    getSourceValues(candles, settings.source),
+    settings
+  )
+  const toPoints = (values: CandleValues) =>
+    toShiftedPoints(values, settings.offset, candles, timeframe)
+
+  return {
+    upper: toPoints(upper),
+    basis: toPoints(basis),
+    lower: toPoints(lower)
+  }
+}
+
+// How much of the recent movement was up, from 0 to 100, with Wilder's smoothing.
+export function getRsiValues(values: number[], length: number): CandleValues {
+  let gain = 0
+  let loss = 0
+
+  return values.map((value, index) => {
+    if (index === 0) return undefined
+
+    const change = value - values[index - 1]
+    const up = Math.max(change, 0)
+    const down = Math.max(-change, 0)
+
+    if (index <= length) {
+      gain += up / length
+      loss += down / length
+    } else {
+      gain = (gain * (length - 1) + up) / length
+      loss = (loss * (length - 1) + down) / length
+    }
+
+    if (index < length) return undefined
+
+    // Without any movement, neither side is stronger.
+    return gain + loss === 0 ? 50 : (100 * gain) / (gain + loss)
+  })
+}
+
+export const computeRsi = (
+  { length, source }: RsiSettings,
+  candles: Candle[]
+): CandleValues => getRsiValues(getSourceValues(candles, source), length)
+
+// The gap between a fast and a slow exponential average, and an average of that gap.
+export function getMacdValues(
+  values: number[],
+  {
+    fastLength,
+    signalLength,
+    slowLength
+  }: Pick<MacdSettings, 'fastLength' | 'slowLength' | 'signalLength'>
+): MacdValues {
+  const fast = getMovingAverageValues(values, {
+    method: 'ema',
+    length: fastLength
+  })
+  const slow = getMovingAverageValues(values, {
+    method: 'ema',
+    length: slowLength
+  })
+  const macd = fast.map((value, index) => {
+    const slowValue = slow[index]
+
+    return value === undefined || slowValue === undefined
+      ? undefined
+      : value - slowValue
+  })
+  const known = macd.filter((value) => value !== undefined)
+  const missing: CandleValues = Array(macd.length - known.length).fill(
+    undefined
+  )
+  const signal = missing.concat(
+    getMovingAverageValues(known, { method: 'ema', length: signalLength })
+  )
+
+  return {
+    macd,
+    signal,
+    histogram: macd.map((value, index) => {
+      const signalValue = signal[index]
+
+      return value === undefined || signalValue === undefined
+        ? undefined
+        : value - signalValue
+    })
+  }
+}
+
+export const computeMacd = (
+  settings: MacdSettings,
+  candles: Candle[]
+): MacdValues =>
+  getMacdValues(getSourceValues(candles, settings.source), settings)
+
 // The middle of the highest high and lowest low over the last `periods` candles.
-function getMidpoints(candles: Candle[], periods: number) {
+export function getMidpoints(candles: Candle[], periods: number): CandleValues {
   return candles.map((_, index) => {
     if (index < periods - 1) return undefined
 

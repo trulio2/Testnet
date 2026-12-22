@@ -1,9 +1,14 @@
 import type {
+  BollingerBand,
   BuySize,
   Comparison,
+  ConditionSubject,
   ConditionTarget,
+  IchimokuLine,
+  MacdLine,
   PivotLevelName,
   PivotType,
+  PriceTargetType,
   SavedStrategy,
   SellSize,
   Strategy,
@@ -31,6 +36,36 @@ export const COMPARISONS: Comparison[] = [
   'crossesAbove'
 ]
 
+export const CONDITION_SUBJECTS: ConditionSubject[] = [
+  'price',
+  'rsi',
+  'macd',
+  'ichimokuCross'
+]
+
+export const PRICE_TARGET_TYPES: PriceTargetType[] = [
+  'movingAverage',
+  'bollinger',
+  'ichimoku',
+  'pivot',
+  'price',
+  'averageCost'
+]
+
+export const BOLLINGER_BANDS: BollingerBand[] = ['lower', 'basis', 'upper']
+
+export const ICHIMOKU_LINES: IchimokuLine[] = [
+  'cloudTop',
+  'cloudBottom',
+  'conversion',
+  'base',
+  'leadingA',
+  'leadingB',
+  'lagging'
+]
+
+export const MACD_LINES: MacdLine[] = ['signal', 'zero']
+
 export const DEFAULT_TARGETS: {
   [Type in ConditionTarget['type']]: Extract<ConditionTarget, { type: Type }>
 } = {
@@ -47,7 +82,58 @@ export const DEFAULT_TARGETS: {
     period: 'week',
     level: 'S1'
   },
-  averageCost: { type: 'averageCost', percent: 10 }
+  averageCost: { type: 'averageCost', percent: 10 },
+  bollinger: {
+    type: 'bollinger',
+    length: 20,
+    multiplier: 2,
+    band: 'lower',
+    timeframe: '1d'
+  },
+  ichimoku: {
+    type: 'ichimoku',
+    conversionPeriods: 9,
+    basePeriods: 26,
+    laggingPeriods: 52,
+    displacement: 26,
+    line: 'cloudTop',
+    timeframe: '1d'
+  },
+  ichimokuCross: {
+    type: 'ichimokuCross',
+    conversionPeriods: 9,
+    basePeriods: 26,
+    timeframe: '1d'
+  },
+  rsi: { type: 'rsi', length: 14, level: 30, timeframe: '1d' },
+  macd: {
+    type: 'macd',
+    fastLength: 12,
+    slowLength: 26,
+    signalLength: 9,
+    line: 'signal',
+    timeframe: '1d'
+  }
+}
+
+export const getSubject = ({ type }: ConditionTarget): ConditionSubject =>
+  type === 'rsi' || type === 'macd' || type === 'ichimokuCross' ? type : 'price'
+
+const isUpward = (comparison: Comparison) =>
+  comparison === 'above' || comparison === 'crossesAbove'
+
+// What a condition starts with once its subject or target is chosen.
+export function createTarget(
+  type: ConditionTarget['type'],
+  comparison: Comparison
+): ConditionTarget {
+  if (type === 'rsi' && isUpward(comparison)) {
+    return { ...DEFAULT_TARGETS.rsi, level: 70 }
+  }
+
+  return type === 'bollinger' && isUpward(comparison)
+    ? { ...DEFAULT_TARGETS.bollinger, band: 'upper' }
+    : DEFAULT_TARGETS[type]
 }
 
 export const DEFAULT_BUY_SIZES: Record<BuySize['type'], BuySize> = {

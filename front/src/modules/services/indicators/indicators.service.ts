@@ -1,5 +1,8 @@
 import type {
+  BollingerLines,
+  BollingerSettings,
   Candle,
+  CandleValues,
   IchimokuLines,
   IchimokuSettings,
   IIndicatorsService,
@@ -8,18 +11,24 @@ import type {
   IndicatorSettings,
   IndicatorType,
   LinePoint,
+  MacdSettings,
+  MacdValues,
   MovingAverageSettings,
   PivotPeriod,
   PivotPeriodLevels,
   PivotSettings,
+  RsiSettings,
   SymbolId,
   Timeframe
 } from '@/types'
 import {
   aggregateCandlesByYear,
+  computeBollinger,
   computeIchimoku,
+  computeMacd,
   computeMovingAverage,
   computePivotPeriods,
+  computeRsi,
   createDefaultSettings,
   getNextPeriodStart,
   MINUTE_CANDLES_PAGE_SIZE,
@@ -111,6 +120,22 @@ export default class IndicatorsService implements IIndicatorsService {
     timeframe: Timeframe
   ): IchimokuLines {
     return computeIchimoku(settings, candles, timeframe)
+  }
+
+  public computeBollinger(
+    settings: BollingerSettings,
+    candles: Candle[],
+    timeframe: Timeframe
+  ): BollingerLines {
+    return computeBollinger(settings, candles, timeframe)
+  }
+
+  public computeRsi(settings: RsiSettings, candles: Candle[]): CandleValues {
+    return computeRsi(settings, candles)
+  }
+
+  public computeMacd(settings: MacdSettings, candles: Candle[]): MacdValues {
+    return computeMacd(settings, candles)
   }
 
   public async loadPivotLevels(

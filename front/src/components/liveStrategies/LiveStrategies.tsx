@@ -188,7 +188,10 @@ function LiveCard({ run }: { run: LiveStrategy }) {
       )}
       {missing.length > 0 && (
         <p className="live-warning">
-          {text('missing', { targets: missing.map(getTargetLabel).join(', ') })}
+          {text('missing', {
+            // Conditions can use the same indicator with different levels.
+            targets: [...new Set(missing.map(getTargetLabel))].join(', ')
+          })}
         </p>
       )}
       {issue && !stopped && (

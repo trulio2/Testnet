@@ -757,3 +757,43 @@ h1.accent {
     grid-template-columns: auto 1fr;
   }
 }
+
+/* Charts below the candles, on the trading page and in backtest results. */
+
+.chart-pane {
+  position: relative;
+  flex: 0 1 100px;
+  min-height: 48px;
+  overflow: hidden;
+  border-top: 1px solid var(--dash-border-strong);
+}
+
+.chart-pane.has-time-axis {
+  flex-basis: 126px;
+}
+
+.chart-pane-legend {
+  position: absolute;
+  top: 3px;
+  left: 8px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 0;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--dash-panel) 80%, transparent);
+  color: var(--dash-text);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.chart-pane-legend i {
+  display: inline-block;
+  width: 8px;
+  height: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+}

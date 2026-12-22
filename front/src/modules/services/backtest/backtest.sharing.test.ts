@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { SharedStrategy } from '@/types'
+import type { ConditionTarget, SharedStrategy } from '@/types'
 import { decodeStrategy, encodeStrategy } from './backtest.sharing'
-import { createSavedStrategy, STRATEGY_TEMPLATES } from './backtest.strategies'
+import {
+  createSavedStrategy,
+  DEFAULT_TARGETS,
+  STRATEGY_TEMPLATES
+} from './backtest.strategies'
 
 const create = (
   template: SharedStrategy['template'] = 'weeklyPivots'
@@ -25,6 +29,43 @@ describe('sharing a strategy', () => {
     expect(decodeStrategy(encodeStrategy(create(template)))).toEqual(
       create(template)
     )
+  })
+
+  const withTarget = (target: ConditionTarget): SharedStrategy => {
+    const shared = create('blank')
+    const [rule] = shared.strategy.rules
+
+    return {
+      ...shared,
+      strategy: {
+        ...shared.strategy,
+        rules: [
+          { ...rule, conditions: [{ ...rule.conditions[0], target }] }
+        ] as SharedStrategy['strategy']['rules']
+      }
+    }
+  }
+
+  it.each(Object.values(DEFAULT_TARGETS))(
+    'a rule with $type comes back the same',
+    (target) => {
+      const shared = withTarget(target)
+
+      expect(decodeStrategy(encodeStrategy(shared))).toEqual(shared)
+    }
+  )
+
+  it.each<ConditionTarget>([
+    { ...DEFAULT_TARGETS.rsi, level: 101 },
+    { ...DEFAULT_TARGETS.rsi, length: 1.5 },
+    { ...DEFAULT_TARGETS.rsi, timeframe: '1m' },
+    { ...DEFAULT_TARGETS.macd, fastLength: 26 },
+    { ...DEFAULT_TARGETS.macd, line: 'histogram' as 'signal' },
+    { ...DEFAULT_TARGETS.bollinger, multiplier: 0 },
+    { ...DEFAULT_TARGETS.ichimoku, displacement: 0 },
+    { ...DEFAULT_TARGETS.ichimokuCross, basePeriods: 501 }
+  ])('refuses settings that make no sense: %o', (target) => {
+    expect(decodeStrategy(encodeStrategy(withTarget(target)))).toBeNull()
   })
 
   it('keeps names in any language and is safe in an address', () => {

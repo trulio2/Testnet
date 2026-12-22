@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   useIndicatorActions,
+  useIndicatorLabel,
   useIndicatorLegendCollapsed,
   useIndicators,
   useLocale
@@ -12,50 +13,16 @@ function getSwatchColor(indicator: Indicator) {
   switch (indicator.type) {
     case 'movingAverage':
       return indicator.settings.color
+    case 'bollinger':
+      return indicator.settings.basisColor
     case 'ichimoku':
       return indicator.settings.conversionColor
+    case 'rsi':
+      return indicator.settings.color
+    case 'macd':
+      return indicator.settings.macdColor
     default:
       return indicator.settings.levels.P.color
-  }
-}
-
-function useIndicatorLabel() {
-  const { t } = useLocale()
-
-  return (indicator: Indicator) => {
-    switch (indicator.type) {
-      case 'movingAverage': {
-        const { method, length, source, offset } = indicator.settings
-        const parts = [
-          method.toUpperCase(),
-          length,
-          t(`components.indicators.sources.${source}`)
-        ]
-
-        return (offset ? [...parts, offset] : parts).join(' ')
-      }
-      case 'ichimoku': {
-        const { conversionPeriods, basePeriods, laggingPeriods, displacement } =
-          indicator.settings
-
-        return [
-          t('components.indicators.names.ichimoku'),
-          conversionPeriods,
-          basePeriods,
-          laggingPeriods,
-          displacement
-        ].join(' ')
-      }
-      default: {
-        const { pivotType, timeframe } = indicator.settings
-
-        return [
-          t('components.indicators.names.pivots'),
-          t(`components.indicators.pivotTypes.${pivotType}`),
-          t(`components.indicators.pivotTimeframes.${timeframe}`)
-        ].join(' ')
-      }
-    }
   }
 }
 

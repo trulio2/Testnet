@@ -5,6 +5,8 @@ interface NumberFieldProps {
   label: string
   // Shows the label above the input instead of only naming it for screen readers.
   isLabelVisible?: boolean
+  // Shows it in front of the input, for lines with several numbers.
+  isLabelInline?: boolean
   value: number | null
   min?: number
   max?: number
@@ -21,6 +23,7 @@ const toText = (value: number | null) => (value === null ? '' : String(value))
 export default function NumberField({
   label,
   isLabelVisible = false,
+  isLabelInline = false,
   value,
   min = -Infinity,
   max = Infinity,
@@ -53,7 +56,7 @@ export default function NumberField({
       inputMode={min < 0 ? 'text' : isInteger ? 'numeric' : 'decimal'}
       autoComplete="off"
       placeholder={placeholder}
-      aria-label={isLabelVisible ? undefined : label}
+      aria-label={isLabelVisible || isLabelInline ? undefined : label}
       aria-invalid={!isCleared && !isValid(parseDecimal(text))}
       value={text}
       onChange={(event) => handleChange(event.target.value)}
@@ -61,10 +64,10 @@ export default function NumberField({
     />
   )
 
-  if (!isLabelVisible) return input
+  if (!isLabelVisible && !isLabelInline) return input
 
   return (
-    <label className="history-field">
+    <label className={isLabelInline ? 'strategy-inline' : 'history-field'}>
       <span>{label}</span>
       {input}
     </label>
