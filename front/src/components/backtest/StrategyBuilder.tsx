@@ -10,13 +10,17 @@ import {
 } from '@/modules/services'
 import type { TradeSide } from '@/types'
 import RuleCard from './RuleCard'
+import ShareStrategy from './ShareStrategy'
 
 const SIDES: TradeSide[] = ['buy', 'sell']
 
 function StrategyPicker() {
   const { t } = useLocale()
   const { active, activeLabel, strategies } = useStrategies()
-  const { templates } = useStrategyOptions()
+  const { maxNameLength, templates } = useStrategyOptions()
+  const { symbol, timeframe } = useHistorySelection()
+  // A copied link is about this exact strategy.
+  const version = JSON.stringify([active, symbol, timeframe])
   const {
     addStrategy,
     deleteStrategy,
@@ -54,13 +58,13 @@ function StrategyPicker() {
           <span>{text('name')}</span>
           <input
             autoComplete="off"
-            maxLength={60}
+            maxLength={maxNameLength}
             placeholder={activeLabel}
             value={active.name}
             onChange={(event) => renameStrategy(event.target.value)}
           />
         </label>
-        <div className="strategy-line">
+        <ShareStrategy version={version}>
           <button
             type="button"
             className="history-button"
@@ -85,7 +89,7 @@ function StrategyPicker() {
           >
             {text('delete')}
           </button>
-        </div>
+        </ShareStrategy>
       </div>
       {isChoosing && (
         <div

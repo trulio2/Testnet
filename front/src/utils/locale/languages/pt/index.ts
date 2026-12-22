@@ -40,6 +40,9 @@ export const pt: ITranslations = {
         weeklyPivots: 'Comprar quedas da semana, vender na alta',
         averageCross: 'Cruzamento de média móvel',
         targetAndStop: 'Queda com alvo e stop',
+        trendDips: 'Quedas em tendência de alta',
+        scaleIn: 'Comprar mais conforme cai',
+        breakout: 'Rompimento mensal',
         blank: 'Estratégia em branco'
       },
       templateNotes: {
@@ -49,6 +52,12 @@ export const pt: ITranslations = {
           'Compra quando o preço cruza para cima da média de 50 dias e vende quando cruza de volta.',
         targetAndStop:
           'Compra uma queda abaixo da média de 20 dias. Vende 10% acima do preço de compra, ou 5% abaixo.',
+        trendDips:
+          'Compra acima da média de 200 dias quando o preço também está abaixo da de 20 dias ou do S1 semanal. Vende se a tendência acabar.',
+        scaleIn:
+          'Compra abaixo do S1 semanal, mais abaixo do S2 e ainda mais abaixo do S3. Vende acima do R1 e do R2.',
+        breakout:
+          'Compra quando o preço cruza para cima do R1 mensal e vende quando volta para baixo do pivô mensal.',
         blank: 'Uma regra de compra para mudar como quiser.'
       },
       sides: { buy: 'Comprar', sell: 'Vender' },
@@ -81,7 +90,8 @@ export const pt: ITranslations = {
       descriptions: {
         movingAverage: '{method} {length} ({timeframe})',
         pivot: '{type} {level} ({period})',
-        averageCost: 'preço médio de compra {percent}%'
+        averageCost: 'preço médio de compra {percent}%',
+        optional: 'pelo menos {count} de ({conditions})'
       },
       atLeast: 'Pelo menos',
       ofOptional: 'das condições opcionais ({count}) devem ser verdadeiras',
@@ -170,7 +180,48 @@ export const pt: ITranslations = {
         value: 'Valor da conta',
         strategy: 'Estratégia',
         hold: 'Comprar e manter',
-        start: 'Início'
+        start: 'Início',
+        lines: 'Indicadores usados pela estratégia',
+        toggleLine: 'Mostrar ou ocultar',
+        fixedPrice: 'Preço fixo'
+      },
+      share: {
+        button: 'Copiar link',
+        copied:
+          'Link copiado. Quem abrir recebe uma cópia desta estratégia, não os seus resultados.',
+        copyYourself: 'O navegador não permitiu copiar. Copie o link aqui:',
+        fixFirst: 'Corrija os problemas desta estratégia para compartilhar',
+        link: 'Link para esta estratégia',
+        title: 'Estratégia compartilhada',
+        received:
+          '"{name}", configurada para {symbol} em candles de {timeframe}:',
+        invalid:
+          'Este link não contém uma estratégia que possa ser lida. Ele pode ter sido cortado.',
+        add: 'Adicionar às minhas estratégias',
+        dismiss: 'Dispensar'
+      },
+      comparison: {
+        title: 'Comparar execuções',
+        runAll: 'Executar todas as minhas estratégias ({count})',
+        needsTwo:
+          'Salve pelo menos duas estratégias para executar todas nos mesmos preços.',
+        leftOut: 'De fora até que os problemas sejam corrigidos: {names}.',
+        empty: 'Cada backtest que você executa aparece aqui, para comparar.',
+        clear: 'Limpar',
+        strategy: 'Estratégia',
+        settings:
+          'Dinheiro inicial: {money}. Taxa: {fee}%. Slippage: {slippage}%. Taxas pagas: {paid}.',
+        maxInvested: 'Máximo investido: {money}.',
+        return: 'Retorno',
+        versusHold: 'Contra manter',
+        drawdown: 'Maior queda',
+        winRate: 'Vendas com lucro',
+        trades: 'Negociações',
+        actions: 'Ações',
+        open: 'Abrir',
+        openNote: 'Voltar a esta estratégia e a estes preços',
+        remove: 'Remover {name}',
+        note: 'Só execuções no mesmo símbolo e período podem ser comparadas diretamente. "Contra manter" é o retorno menos o que comprar e manter teria rendido.'
       },
       trades: {
         title: 'Negociações ({count})',

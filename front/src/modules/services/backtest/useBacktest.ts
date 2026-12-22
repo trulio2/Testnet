@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import IoC from '@/modules/ioc'
 import {
   type AverageTimeframe,
-  type Comparison,
   type ConditionTarget,
   type IBacktestService,
   type IHistoryService,
@@ -14,6 +14,7 @@ import {
   type StrategyCondition,
   type StrategyRule,
   type StrategyTemplate,
+  type SymbolId,
   type TradeSide
 } from '@/types'
 import {
@@ -30,12 +31,14 @@ import {
 } from '@/utils'
 import useLocale from '../locale/useLocale'
 import { getAverageSeconds } from './backtest.series'
+import { MAX_NAME_LENGTH, SHARE_PARAM } from './backtest.sharing'
 import {
   addCondition,
   addRule,
   changeCondition,
   changePivotType,
   changeRule,
+  COMPARISONS,
   DEFAULT_BUY_SIZES,
   DEFAULT_SELL_SIZES,
   DEFAULT_TARGETS,
@@ -56,12 +59,6 @@ const tradingService = IoC.getOrCreateInstance<ITradingService>(
   SERVICES.TRADING
 )
 
-const COMPARISONS: Comparison[] = [
-  'below',
-  'above',
-  'crossesBelow',
-  'crossesAbove'
-]
 const TARGET_TYPES: ConditionTarget['type'][] = [
   'movingAverage',
   'pivot',
@@ -79,6 +76,18 @@ const strategyActions = {
     backtestService.addStrategy(template),
   duplicateStrategy: (name: string) => backtestService.duplicateStrategy(name),
   deleteStrategy: () => backtestService.deleteStrategy(),
+  // The link comes back too, for when the browser doesn't allow copying.
+  copyShareLink: async () => {
+    const link = backtestService.getShareLink()
+
+    try {
+      await navigator.clipboard.writeText(link)
+
+      return { link, isCopied: true }
+    } catch {
+      return { link, isCopied: false }
+    }
+  },
   renameStrategy: (name: string) => backtestService.updateSaved({ name }),
   setSlippagePercent: (percent: number) =>
     backtestService.updateSaved({ slippageRate: percent / 100 }),
@@ -117,7 +126,15 @@ const strategyActions = {
     )
 }
 
+const pastRunActions = {
+  open: (id: number, copyName: string) =>
+    backtestService.openPastRun(id, copyName),
+  remove: (id: number) => backtestService.removePastRun(id),
+  clear: () => backtestService.clearPastRuns()
+}
+
 const strategyOptions = {
+  maxNameLength: MAX_NAME_LENGTH,
   templates: STRATEGY_TEMPLATES,
   comparisons: COMPARISONS,
   targetTypes: TARGET_TYPES,
@@ -141,13 +158,18 @@ export function useStrategyOptions() {
   return strategyOptions
 }
 
+function useStrategyLabel() {
+  const { t } = useLocale()
+
+  return ({ name, template }: Pick<SavedStrategy, 'name' | 'template'>) =>
+    name.trim() || t(`components.backtest.templates.${template}`)
+}
+
 // Every saved strategy with the name to show for it, and the one being edited.
 export function useStrategies() {
-  const { t } = useLocale()
+  const getLabel = useStrategyLabel()
   const strategies = backtestService.getStrategies()
   const active = backtestService.getActiveStrategy()
-  const getLabel = ({ name, template }: SavedStrategy) =>
-    name.trim() || t(`components.backtest.templates.${template}`)
 
   return {
     active,
@@ -201,43 +223,125 @@ export function useBacktest() {
         // Today isn't over, so its end keeps moving.
         toIsoDate(run.config.request.to) !== toIsoDate(request.to)),
     start: () => backtestService.start(taker),
+    startAll: () => backtestService.startAll(taker),
     cancel: () => backtestService.cancel()
   }
 }
 
-// A condition in words, such as "Price is below the 120 SMA (1d)".
-export function useConditionLabel() {
+// What a condition compares the price with, such as "SMA 120 (1d)".
+export function useTargetLabel() {
   const { locale, t } = useLocale()
 
-  return ({ comparison, target }: StrategyCondition) => {
+  return (target: ConditionTarget) => {
     const text = 'components.backtest.descriptions'
-    const getTarget = () => {
-      switch (target.type) {
-        case 'price':
-          return formatDecimal(
-            target.price,
-            Math.max(2, String(target.price).split('.')[1]?.length ?? 0),
-            locale
-          )
-        case 'movingAverage':
-          return t(`${text}.movingAverage`, {
-            method: target.method.toUpperCase(),
-            length: target.length,
-            timeframe: target.timeframe
-          })
-        case 'pivot':
-          return t(`${text}.pivot`, {
-            level: target.level,
-            type: t(`components.indicators.pivotTypes.${target.pivotType}`),
-            period: t(`components.indicators.pivotTimeframes.${target.period}`)
-          })
-        default:
-          return t(`${text}.averageCost`, {
-            percent: formatSignedPercent(target.percent, locale)
-          })
-      }
+
+    switch (target.type) {
+      case 'price':
+        return formatDecimal(
+          target.price,
+          Math.max(2, String(target.price).split('.')[1]?.length ?? 0),
+          locale
+        )
+      case 'movingAverage':
+        return t(`${text}.movingAverage`, {
+          method: target.method.toUpperCase(),
+          length: target.length,
+          timeframe: target.timeframe
+        })
+      case 'pivot':
+        return t(`${text}.pivot`, {
+          level: target.level,
+          type: t(`components.indicators.pivotTypes.${target.pivotType}`),
+          period: t(`components.indicators.pivotTimeframes.${target.period}`)
+        })
+      default:
+        return t(`${text}.averageCost`, {
+          percent: formatSignedPercent(target.percent, locale)
+        })
+    }
+  }
+}
+
+// A condition in words, such as "Price is below SMA 120 (1d)".
+export function useConditionLabel() {
+  const { t } = useLocale()
+  const getTargetLabel = useTargetLabel()
+
+  return ({ comparison, target }: StrategyCondition) =>
+    `${t(`components.backtest.comparisons.${comparison}`)} ${getTargetLabel(target)}`
+}
+
+// A whole rule in words, such as "Buy 10% of starting money: Price is below 100.00".
+export function useRuleLabel(symbol: SymbolId) {
+  const { locale, t } = useLocale()
+  const getConditionLabel = useConditionLabel()
+  const { base, quote } = marketService.getSymbol(symbol)
+
+  return ({ conditions, minOptional, side, size }: StrategyRule) => {
+    const isPercent = size.type !== 'amount' && size.type !== 'quantity'
+    const amount = `${size.value.toLocaleString(locale)}${isPercent ? '' : ' '}${t(`components.backtest.sizes.${size.type}`, { base, quote })}`
+    const required = conditions
+      .filter(({ isRequired }) => isRequired)
+      .map(getConditionLabel)
+    const optional = conditions
+      .filter(({ isRequired }) => !isRequired)
+      .map(getConditionLabel)
+
+    if (optional.length > 0) {
+      required.push(
+        t('components.backtest.descriptions.optional', {
+          count: minOptional,
+          conditions: optional.join(', ')
+        })
+      )
     }
 
-    return `${t(`components.backtest.comparisons.${comparison}`)} ${getTarget()}`
+    return `${t(`components.backtest.sides.${side}`)} ${amount}: ${required.join(' + ')}`
+  }
+}
+
+// Earlier runs to compare, and which of the saved strategies can run now.
+export function usePastRuns() {
+  const { locale } = useLocale()
+  const getLabel = useStrategyLabel()
+  const strategies = backtestService.getStrategies()
+  const { timeframe } = historyService.getSelection()
+  const isReady = ({ strategy }: SavedStrategy) =>
+    backtestService.getProblems(strategy, timeframe).length === 0
+
+  return {
+    runs: backtestService.getPastRuns().map((run) => ({
+      run,
+      label: getLabel(run),
+      feeLabel: formatFeePercent(run.config.feeRate, locale),
+      slippageLabel: formatFeePercent(run.config.slippageRate, locale)
+    })),
+    readyCount: strategies.filter(isReady).length,
+    leftOut: strategies.filter((saved) => !isReady(saved)).map(getLabel),
+    ...pastRunActions
+  }
+}
+
+// The strategy in the page's address, if someone followed a shared link.
+export function useSharedStrategy() {
+  const getLabel = useStrategyLabel()
+  const [params, setParams] = useSearchParams()
+  const text = params.get(SHARE_PARAM)
+  const shared = useMemo(
+    () => (text === null ? null : backtestService.readShared(text)),
+    [text]
+  )
+  const dismiss = () => setParams({}, { replace: true })
+
+  return {
+    shared,
+    isInvalid: text !== null && !shared,
+    label: shared ? getLabel(shared) : '',
+    dismiss,
+    add: () => {
+      if (shared) backtestService.addShared(shared)
+
+      dismiss()
+    }
   }
 }

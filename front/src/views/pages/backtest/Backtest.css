@@ -449,6 +449,145 @@
   background: var(--chart-hold);
 }
 
+.backtest-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 0 16px 10px;
+}
+
+.backtest-lines button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dash-muted);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.backtest-lines button:hover {
+  color: var(--dash-text);
+}
+
+.backtest-lines button[aria-pressed='false'] {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.backtest-lines b {
+  color: var(--dash-text);
+  font-weight: 400;
+}
+
+.backtest-comparison,
+.strategy-shared {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 14px;
+}
+
+.backtest-comparison header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.backtest-comparison p,
+.backtest-comparison th > div,
+.strategy-summary {
+  font-size: 12px;
+}
+
+.backtest-comparison th > div,
+.backtest-page .backtest-comparison details p {
+  margin-top: 2px;
+  color: var(--dash-muted);
+}
+
+.backtest-page .history-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.backtest-comparison thead th {
+  white-space: normal;
+  vertical-align: bottom;
+}
+
+.backtest-comparison tbody th {
+  position: static;
+  min-width: 180px;
+  padding: 5px 12px 5px 0;
+  border-top: 1px solid var(--dash-border);
+  color: var(--dash-text);
+  font-size: 12px;
+  vertical-align: top;
+  white-space: normal;
+}
+
+.backtest-comparison summary {
+  cursor: pointer;
+}
+
+.backtest-run-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.strategy-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0 0 0 16px;
+  color: var(--dash-muted);
+}
+
+.strategy-share {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.backtest-page .strategy-share p {
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.strategy-share input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--dash-border-strong);
+  border-radius: 4px;
+  background: var(--dash-bg);
+  color: var(--dash-text);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.strategy-shared .history-submit {
+  padding: 7px 14px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .backtest-chart {
   height: 360px;
 }
@@ -476,14 +615,14 @@
   overflow: auto;
 }
 
-.backtest-trades table {
+.backtest-page table {
   width: 100%;
   border-collapse: collapse;
   font-size: 12px;
   white-space: nowrap;
 }
 
-.backtest-trades th {
+.backtest-page th {
   position: sticky;
   top: 0;
   padding: 6px 12px 6px 0;
@@ -494,17 +633,17 @@
   text-align: left;
 }
 
-.backtest-trades td {
+.backtest-page td {
   padding: 5px 12px 5px 0;
   border-top: 1px solid var(--dash-border);
   vertical-align: top;
 }
 
-.backtest-trades .numeric {
+.backtest-page .numeric {
   text-align: right;
 }
 
-.backtest-trades td.numeric,
+.backtest-page td.numeric,
 .backtest-trades td button {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
@@ -530,6 +669,8 @@
 }
 
 .backtest-trades td button:focus-visible,
+.backtest-lines button:focus-visible,
+.backtest-comparison summary:focus-visible,
 .strategy-line select:focus-visible,
 .strategy-line input:focus-visible,
 .strategy-remove:focus-visible,

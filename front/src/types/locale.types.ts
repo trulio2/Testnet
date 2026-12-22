@@ -58,7 +58,10 @@ interface IComponents {
     needs: Record<'required' | 'optional', string>
     comparisons: Record<Comparison, string>
     targets: Record<ConditionTarget['type'], string>
-    descriptions: Record<'movingAverage' | 'pivot' | 'averageCost', string>
+    descriptions: Record<
+      'movingAverage' | 'pivot' | 'averageCost' | 'optional',
+      string
+    >
     atLeast: string
     ofOptional: string
     sizes: Record<BuySize['type'] | SellSize['type'], string>
@@ -123,6 +126,42 @@ interface IComponents {
       strategy: string
       hold: string
       start: string
+      lines: string
+      toggleLine: string
+      fixedPrice: string
+    }
+    share: {
+      button: string
+      copied: string
+      copyYourself: string
+      fixFirst: string
+      link: string
+      title: string
+      received: string
+      invalid: string
+      add: string
+      dismiss: string
+    }
+    comparison: {
+      title: string
+      runAll: string
+      needsTwo: string
+      leftOut: string
+      empty: string
+      clear: string
+      strategy: string
+      settings: string
+      maxInvested: string
+      return: string
+      versusHold: string
+      drawdown: string
+      winRate: string
+      trades: string
+      actions: string
+      open: string
+      openNote: string
+      remove: string
+      note: string
     }
     trades: {
       title: string

@@ -29,6 +29,12 @@
   /* Told apart by color blind readers too, on the panel color. */
   --chart-strategy: #17a2a6;
   --chart-hold: #c98500;
+  /* Without red and green, which are the candles and trades. */
+  --chart-line-1: #338ced;
+  --chart-line-2: #e76624;
+  --chart-line-3: #9887ef;
+  --chart-line-4: #d28e05;
+  --chart-line-5: #e24d8b;
 
   font: 18px/145% var(--sans);
   letter-spacing: 0.18px;

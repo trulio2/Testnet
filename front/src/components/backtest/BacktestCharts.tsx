@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   type IChartApi,
   LineStyle,
+  LineType,
   type SeriesMarker,
   type Time,
   type UTCTimestamp
@@ -10,9 +11,16 @@ import {
   useHistoryConfig,
   useLocale,
   useMoneyFormat,
-  useSymbol
+  useSymbol,
+  useTargetLabel
 } from '@/modules/services'
-import type { BacktestConfig, BacktestResult, BacktestTrade } from '@/types'
+import type {
+  BacktestConfig,
+  BacktestResult,
+  BacktestTrade,
+  Candle,
+  TargetLine
+} from '@/types'
 import {
   type CandleChart,
   createCandleChart,
@@ -26,6 +34,7 @@ import {
 // The same on both charts, so that a date is at the same place in each.
 const PRICE_SCALE_WIDTH = 92
 const FOCUS_MARGIN_CANDLES = 40
+const LINE_COLORS = 5
 
 interface ChartsView {
   price: CandleChart
@@ -109,6 +118,40 @@ function linkCharts(
   link(value.chart, price.chart, placeOnValue, placeOnPrice)
 }
 
+// Past the last color, lines share a neutral one. Their names still tell them apart.
+const getLineToken = (order: number) =>
+  order < LINE_COLORS ? `--chart-line-${order + 1}` : '--dash-muted'
+
+const getLineColor = (order: number) => readToken(getLineToken(order))
+
+function addTargetLine(
+  chart: IChartApi,
+  { target, values }: TargetLine,
+  candles: Candle[],
+  color: string
+) {
+  const line = chart.addLineSeries({
+    color,
+    lineWidth: 1,
+    // Pivot levels hold for a whole period and then jump.
+    lineType: target.type === 'pivot' ? LineType.WithSteps : LineType.Simple,
+    priceLineVisible: false,
+    lastValueVisible: false,
+    crosshairMarkerVisible: false,
+    // A level far from the price shouldn't squash the candles.
+    autoscaleInfoProvider: () => null
+  })
+
+  line.setData(
+    candles.map(({ time }, index) => ({
+      time: time as UTCTimestamp,
+      ...(values[index] === undefined ? {} : { value: values[index] })
+    }))
+  )
+
+  return line
+}
+
 function getMarkers(
   trades: BacktestTrade[],
   { downColor, upColor }: CandleChart,
@@ -131,14 +174,16 @@ function getMarkers(
 
 export default function BacktestCharts({
   config: { request, strategy },
-  result: { candles, equity, trades },
+  result: { candles, equity, targetLines, trades },
   focus
 }: BacktestChartsProps) {
   const { t } = useLocale()
   const { formatCandleTime } = useHistoryConfig()
   const { formatMoney } = useMoneyFormat()
   const { config: market, formatPrice } = useSymbol(request.symbol)
+  const getTargetLabel = useTargetLabel()
   const [hovered, setHovered] = useState<number | null>(null)
+  const [hiddenLines, setHiddenLines] = useState<number[]>([])
   const sectionRef = useRef<HTMLDivElement>(null)
   const priceRef = useRef<HTMLDivElement>(null)
   const valueRef = useRef<HTMLDivElement>(null)
@@ -148,6 +193,12 @@ export default function BacktestCharts({
   const buyLabel = t('components.backtest.sides.buy')
   const sellLabel = t('components.backtest.sides.sell')
   const { startingBalance } = strategy
+  const toggleLine = (line: number) =>
+    setHiddenLines(
+      hiddenLines.includes(line)
+        ? hiddenLines.filter((item) => item !== line)
+        : [...hiddenLines, line]
+    )
   // The last candle while nothing is pointed at.
   const index =
     hovered !== null && equity[hovered] ? hovered : equity.length - 1
@@ -222,6 +273,24 @@ export default function BacktestCharts({
   useEffect(() => {
     const view = viewRef.current
 
+    if (!view) return
+
+    const lines = targetLines.flatMap((line, order) =>
+      hiddenLines.includes(order)
+        ? []
+        : [addTargetLine(view.price.chart, line, candles, getLineColor(order))]
+    )
+
+    return () => {
+      if (viewRef.current !== view) return
+
+      lines.forEach((line) => view.price.chart.removeSeries(line))
+    }
+  }, [candles, targetLines, hiddenLines])
+
+  useEffect(() => {
+    const view = viewRef.current
+
     view?.price.candles.setMarkers(
       getMarkers(trades, view.price, (trade) =>
         trade === focus?.trade
@@ -287,6 +356,33 @@ export default function BacktestCharts({
           </li>
         </ul>
       </div>
+      {targetLines.length > 0 && (
+        <div className="backtest-lines" role="group" aria-label={text('lines')}>
+          {targetLines.map(({ target, values }, order) => {
+            const current = values[index]
+
+            return (
+              <button
+                key={order}
+                type="button"
+                title={text('toggleLine')}
+                aria-pressed={!hiddenLines.includes(order)}
+                onClick={() => toggleLine(order)}
+              >
+                <span
+                  className="backtest-key"
+                  style={{ background: `var(${getLineToken(order)})` }}
+                  aria-hidden="true"
+                />
+                {target.type === 'price'
+                  ? text('fixedPrice')
+                  : getTargetLabel(target)}{' '}
+                <b>{current === undefined ? '—' : formatPrice(current)}</b>
+              </button>
+            )
+          })}
+        </div>
+      )}
       <div ref={priceRef} className="backtest-chart" />
       <div className="backtest-chart-title">
         <h3>{text('value')}</h3>

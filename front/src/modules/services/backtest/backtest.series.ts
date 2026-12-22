@@ -3,6 +3,7 @@ import type {
   Candle,
   ConditionTarget,
   HistorySource,
+  MarketTarget,
   Timeframe
 } from '@/types'
 import {
@@ -21,7 +22,6 @@ export interface PriceSeries {
   larger: Partial<Record<Timeframe, Candle[]>>
 }
 
-type MarketTarget = Exclude<ConditionTarget, { type: 'averageCost' }>
 type AverageTarget = Extract<ConditionTarget, { type: 'movingAverage' }>
 type PivotTarget = Extract<ConditionTarget, { type: 'pivot' }>
 

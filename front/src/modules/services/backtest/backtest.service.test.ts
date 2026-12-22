@@ -14,6 +14,7 @@ const saved = vi.hoisted(() => {
   const items = new Map<string, string>()
 
   vi.stubGlobal('window', {
+    location: { origin: 'https://example.test', pathname: '/Testnet/' },
     localStorage: {
       getItem: (key: string) => items.get(key) ?? null,
       setItem: (key: string, value: string) => items.set(key, value),
@@ -90,9 +91,12 @@ function setup() {
   const getRequest = vi.fn<IHistoryService['getRequest']>(
     () => createConfig(createStrategy()).request
   )
+  const updateSelection = vi.fn<IHistoryService['updateSelection']>()
   const service = new BacktestService({
     getCandles,
-    getRequest
+    getRequest,
+    updateSelection,
+    readSelection: () => ({ symbol: 'NVDAUSD', timeframe: '4h' })
   } as unknown as IHistoryService)
   // How many days before the test each size was asked for.
   const getWarmupDays = () =>
@@ -103,7 +107,7 @@ function setup() {
       ])
     )
 
-  return { service, getCandles, getRequest, getWarmupDays }
+  return { service, getCandles, getRequest, getWarmupDays, updateSelection }
 }
 
 const sma = (
@@ -340,14 +344,14 @@ describe('saved strategies', () => {
     expect(getActive()?.template).toBe('blank')
   })
 
-  it('saves the strategies but not the results', () => {
+  it('saves the strategies and past runs but not the results', () => {
     const { service } = setup()
 
     service.addStrategy('blank')
 
     expect(
       Object.keys(JSON.parse(saved.get('backtest-storage') ?? '').state)
-    ).toEqual(['activeId', 'strategies'])
+    ).toEqual(['activeId', 'pastRuns', 'strategies'])
   })
 })
 
@@ -395,5 +399,157 @@ describe('running the active strategy', () => {
     expect(getCandles.mock.calls[0][1]?.signal?.aborted).toBe(true)
     await running
     expect(getRun()).toEqual({ status: 'idle' })
+  })
+})
+
+describe('comparing runs', () => {
+  const getPastRuns = () => backtestStore.getState().pastRuns
+
+  beforeEach(() => {
+    backtestStore.setState(backtestStore.getInitialState(), true)
+  })
+
+  it('runs every strategy on prices loaded once, with the results each has alone', async () => {
+    const { getCandles, service } = setup()
+    const step = TIMEFRAME_SECONDS['1h']
+
+    // Prices that move, so a different start would show in exponential averages.
+    getCandles.mockImplementation(async ({ from, timeframe, to }) => ({
+      ok: true,
+      candles: flat(timeframe, from, to).map((candle) => {
+        const close = 100 + 20 * Math.sin(candle.time / step / 37)
+
+        return { ...candle, open: close, high: close, low: close, close }
+      })
+    }))
+    service.addStrategy('targetAndStop')
+    service.addStrategy('trendDips')
+
+    const { strategies } = backtestStore.getState()
+
+    await service.startAll(0.001)
+
+    expect(getCandles.mock.calls.map(([{ timeframe }]) => timeframe)).toEqual([
+      '1h',
+      '1d'
+    ])
+    expect(getPastRuns().map(({ template }) => template)).toEqual(
+      strategies.map(({ template }) => template)
+    )
+    expect(getPastRuns().some(({ stats }) => stats.buys > 0)).toBe(true)
+
+    for (const { config, stats } of getPastRuns()) {
+      const alone = await service.run(config)
+
+      expect(alone.ok && alone.result.stats).toEqual(stats)
+    }
+
+    expect(backtestStore.getState().run).toMatchObject({
+      status: 'ready',
+      config: { strategy: strategies[strategies.length - 1].strategy }
+    })
+  })
+
+  it('leaves out strategies with problems', async () => {
+    const { service } = setup()
+
+    service.addStrategy('blank')
+    service.updateStrategy((strategy) => ({ ...strategy, rules: [] }))
+    await service.startAll(0)
+
+    expect(getPastRuns()).toHaveLength(1)
+    expect(backtestStore.getState().run).toEqual({ status: 'idle' })
+  })
+
+  it('replaces a run that is repeated and keeps one that changed', async () => {
+    const { service } = setup()
+
+    await service.start(0)
+    await service.start(0)
+    expect(getPastRuns()).toHaveLength(1)
+
+    await service.start(0.001)
+    expect(getPastRuns().map(({ config }) => config.feeRate)).toEqual([
+      0.001, 0
+    ])
+  })
+
+  it('opens the same strategy, or a copy once it has changed', async () => {
+    const { service, updateSelection } = setup()
+    const { activeId } = backtestStore.getState()
+
+    await service.start(0)
+
+    const [{ config, id }] = getPastRuns()
+
+    service.addStrategy('blank')
+    service.openPastRun(id, 'Copy')
+
+    expect(backtestStore.getState().activeId).toBe(activeId)
+    expect(updateSelection).toHaveBeenCalledWith({
+      symbol: 'BTCUSD',
+      source: 'binance',
+      timeframe: '1h',
+      from: '2025-01-01',
+      to: '2025-01-31'
+    })
+
+    service.updateStrategy((strategy) => ({ ...strategy, startingBalance: 5 }))
+    service.openPastRun(id, 'Copy')
+
+    const { activeId: copyId, strategies } = backtestStore.getState()
+
+    expect(strategies).toHaveLength(3)
+    expect(strategies.find((item) => item.id === copyId)).toMatchObject({
+      name: 'Copy',
+      strategy: config.strategy
+    })
+  })
+
+  it('keeps the newest thirty, and removes one or all', async () => {
+    const { service } = setup()
+
+    for (let index = 0; index < 32; index++) await service.start(index / 1000)
+
+    expect(getPastRuns()).toHaveLength(30)
+    expect(getPastRuns()[0].config.feeRate).toBe(0.031)
+    expect(new Set(getPastRuns().map(({ id }) => id)).size).toBe(30)
+
+    service.removePastRun(getPastRuns()[0].id)
+    expect(getPastRuns()[0].config.feeRate).toBe(0.03)
+
+    service.clearPastRuns()
+    expect(getPastRuns()).toEqual([])
+  })
+})
+
+describe('sharing', () => {
+  it('adds the strategy from its own link, with its symbol and candle size', () => {
+    const { service, updateSelection } = setup()
+
+    backtestStore.setState(backtestStore.getInitialState(), true)
+
+    const [original] = backtestStore.getState().strategies
+    const link = new URL(service.getShareLink())
+
+    expect(link.origin + link.pathname).toBe('https://example.test/Testnet/')
+
+    const [path, query] = link.hash.split('?')
+    const shared = service.readShared(
+      new URLSearchParams(query).get('strategy') ?? ''
+    )
+
+    expect(path).toBe('#/backtest')
+    if (!shared) throw new Error('The link should be readable')
+
+    service.addShared(shared)
+
+    const { activeId, strategies } = backtestStore.getState()
+
+    expect(strategies).toEqual([original, { ...original, id: activeId }])
+    expect(updateSelection).toHaveBeenCalledWith({
+      symbol: 'NVDAUSD',
+      timeframe: '4h'
+    })
   })
 })

@@ -1,8 +1,10 @@
 import {
+  BacktestComparison,
   BacktestSettings,
   BacktestSummary,
   HistoryForm,
   HistoryResult,
+  SharedStrategyNotice,
   StrategyBuilder
 } from '@/components'
 import { useHistoryLoad, useLocale } from '@/modules/services'
@@ -18,6 +20,7 @@ function Backtest() {
         <h1>{t('pages.backtest.title')}</h1>
         <p>{t('pages.backtest.description')}</p>
       </header>
+      <SharedStrategyNotice />
       <div className="backtest-layout">
         <div className="backtest-column">
           <HistoryForm />
@@ -26,6 +29,7 @@ function Backtest() {
         <div className="backtest-column">
           <StrategyBuilder />
           <BacktestSummary />
+          <BacktestComparison />
           {status !== 'idle' && <HistoryResult />}
         </div>
       </div>

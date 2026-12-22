@@ -51,6 +51,10 @@ export default class HistoryService implements IHistoryService {
     return historyStore((state) => state.selection)
   }
 
+  public readSelection(): HistorySelection {
+    return historyStore.getState().selection
+  }
+
   public updateSelection(changes: Partial<HistorySelection>): void {
     const { selection, setSelection } = historyStore.getState()
     const next = { ...selection, ...changes }

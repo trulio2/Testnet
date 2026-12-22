@@ -1,5 +1,6 @@
 import type {
   BuySize,
+  Comparison,
   ConditionTarget,
   PivotLevelName,
   PivotType,
@@ -17,7 +18,17 @@ export const STRATEGY_TEMPLATES: StrategyTemplate[] = [
   'weeklyPivots',
   'averageCross',
   'targetAndStop',
+  'trendDips',
+  'scaleIn',
+  'breakout',
   'blank'
+]
+
+export const COMPARISONS: Comparison[] = [
+  'below',
+  'above',
+  'crossesBelow',
+  'crossesAbove'
 ]
 
 export const DEFAULT_TARGETS: {
@@ -59,7 +70,8 @@ export function getPivotLevelNames(type: PivotType): PivotLevelName[] {
   return PIVOT_LEVEL_NAMES.filter((name) => name in levels)
 }
 
-type Part = Pick<StrategyCondition, 'comparison' | 'target'>
+type Part = Pick<StrategyCondition, 'comparison' | 'target'> &
+  Partial<Pick<StrategyCondition, 'isRequired'>>
 
 function createRule(
   id: number,
@@ -71,11 +83,11 @@ function createRule(
     id,
     side,
     conditions: parts.map((part, index) => ({
+      isRequired: true,
       ...part,
-      id: id + index + 1,
-      isRequired: true
+      id: id + index + 1
     })),
-    minOptional: 0,
+    minOptional: parts.some(({ isRequired }) => isRequired === false) ? 1 : 0,
     repeat: { type: 'once' },
     size:
       size ??
@@ -86,6 +98,8 @@ function createRule(
 }
 
 const { averageCost, movingAverage, pivot } = DEFAULT_TARGETS
+
+const longAverage = { ...movingAverage, length: 200 }
 
 const TEMPLATE_RULES: Record<StrategyTemplate, StrategyRule[]> = {
   weeklyPivots: [
@@ -131,6 +145,81 @@ const TEMPLATE_RULES: Record<StrategyTemplate, StrategyRule[]> = {
     ]),
     createRule(5, 'sell', [
       { comparison: 'below', target: { ...averageCost, percent: -5 } }
+    ])
+  ],
+  trendDips: [
+    createRule(
+      1,
+      'buy',
+      [
+        { comparison: 'above', target: longAverage },
+        {
+          comparison: 'below',
+          target: { ...movingAverage, method: 'ema', length: 20 },
+          isRequired: false
+        },
+        {
+          comparison: 'below',
+          target: { ...pivot, level: 'S1' },
+          isRequired: false
+        }
+      ],
+      { type: 'percentOfCash', value: 50 }
+    ),
+    createRule(
+      5,
+      'sell',
+      [{ comparison: 'above', target: { ...pivot, level: 'R2' } }],
+      { type: 'percentOfHolding', value: 50 }
+    ),
+    createRule(7, 'sell', [{ comparison: 'below', target: longAverage }])
+  ],
+  scaleIn: [
+    createRule(
+      1,
+      'buy',
+      [{ comparison: 'below', target: { ...pivot, level: 'S1' } }],
+      { type: 'percentOfCapital', value: 10 }
+    ),
+    createRule(
+      3,
+      'buy',
+      [{ comparison: 'below', target: { ...pivot, level: 'S2' } }],
+      { type: 'percentOfCapital', value: 20 }
+    ),
+    createRule(
+      5,
+      'buy',
+      [{ comparison: 'below', target: { ...pivot, level: 'S3' } }],
+      { type: 'percentOfCapital', value: 30 }
+    ),
+    createRule(
+      7,
+      'sell',
+      [{ comparison: 'above', target: { ...pivot, level: 'R1' } }],
+      { type: 'percentOfHolding', value: 50 }
+    ),
+    createRule(9, 'sell', [
+      { comparison: 'above', target: { ...pivot, level: 'R2' } }
+    ])
+  ],
+  breakout: [
+    createRule(
+      1,
+      'buy',
+      [
+        {
+          comparison: 'crossesAbove',
+          target: { ...pivot, period: 'month', level: 'R1' }
+        }
+      ],
+      { type: 'percentOfCash', value: 100 }
+    ),
+    createRule(3, 'sell', [
+      {
+        comparison: 'crossesBelow',
+        target: { ...pivot, period: 'month', level: 'P' }
+      }
     ])
   ],
   blank: [

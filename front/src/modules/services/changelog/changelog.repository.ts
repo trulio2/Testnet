@@ -4,6 +4,23 @@ export default class ChangelogRepository implements IChangelogRepository {
   public getEntries(): ChangelogEntry[] {
     return [
       {
+        version: '0.10.0',
+        items: [
+          {
+            type: 'added',
+            text: 'Compare backtests: every run is listed with its results, one button runs all your saved strategies on the same prices, and any earlier run can be opened again.'
+          },
+          {
+            type: 'added',
+            text: 'Share a strategy with a link. Opening it shows the rules and asks before adding them.'
+          },
+          {
+            type: 'added',
+            text: 'The backtest price chart shows the averages, pivot levels and prices the strategy uses, and there are three more templates.'
+          }
+        ]
+      },
+      {
         version: '0.9.0',
         items: [
           {

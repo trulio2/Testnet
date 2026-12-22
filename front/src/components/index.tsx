@@ -1,6 +1,8 @@
 import AccountSummary from './accountSummary/AccountSummary'
+import BacktestComparison from './backtest/BacktestComparison'
 import BacktestSettings from './backtest/BacktestSettings'
 import BacktestSummary from './backtest/BacktestSummary'
+import SharedStrategyNotice from './backtest/SharedStrategyNotice'
 import StrategyBuilder from './backtest/StrategyBuilder'
 import DepositForm from './depositForm/DepositForm'
 import FeeSettings from './feeSettings/FeeSettings'
@@ -22,6 +24,7 @@ import WalletBalance from './walletBalance/WalletBalance'
 
 export {
   AccountSummary,
+  BacktestComparison,
   BacktestSettings,
   BacktestSummary,
   DepositForm,
@@ -37,6 +40,7 @@ export {
   PriceChart,
   RecentTrades,
   SessionNotice,
+  SharedStrategyNotice,
   SimulationDialog,
   SpotBalance,
   StrategyBuilder,

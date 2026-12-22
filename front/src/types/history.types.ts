@@ -71,6 +71,8 @@ export interface IHistoryRepository {
 
 export interface IHistoryService {
   getSelection(): HistorySelection
+  // The same, for use outside a component.
+  readSelection(): HistorySelection
   updateSelection(changes: Partial<HistorySelection>): void
   selectLastYears(years: number): void
   getSources(symbol: SymbolId): HistorySource[]

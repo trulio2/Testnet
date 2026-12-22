@@ -39,6 +39,9 @@ export const en: ITranslations = {
         weeklyPivots: 'Buy weekly dips, sell strength',
         averageCross: 'Moving average cross',
         targetAndStop: 'Dip with target and stop',
+        trendDips: 'Dips in an uptrend',
+        scaleIn: 'Buy more as it falls',
+        breakout: 'Monthly breakout',
         blank: 'Blank strategy'
       },
       templateNotes: {
@@ -48,6 +51,12 @@ export const en: ITranslations = {
           'Buys when the price crosses above its 50-day average, and sells when it crosses back.',
         targetAndStop:
           'Buys a drop below the 20-day average. Sells 10% above the buy price, or 5% below it.',
+        trendDips:
+          'Buys above the 200-day average when the price is also below the 20-day one or the weekly S1. Sells if the uptrend ends.',
+        scaleIn:
+          'Buys below the weekly S1, more below S2 and the most below S3. Sells above R1 and R2.',
+        breakout:
+          'Buys when the price crosses above the monthly R1, and sells when it falls back below the monthly pivot.',
         blank: 'One buy rule to change as you like.'
       },
       sides: { buy: 'Buy', sell: 'Sell' },
@@ -74,7 +83,8 @@ export const en: ITranslations = {
       descriptions: {
         movingAverage: '{method} {length} ({timeframe})',
         pivot: '{type} {level} ({period})',
-        averageCost: 'average buy price {percent}%'
+        averageCost: 'average buy price {percent}%',
+        optional: 'at least {count} of ({conditions})'
       },
       atLeast: 'At least',
       ofOptional: 'of the optional conditions ({count}) must be true',
@@ -161,7 +171,47 @@ export const en: ITranslations = {
         value: 'Account value',
         strategy: 'Strategy',
         hold: 'Buy and hold',
-        start: 'Start'
+        start: 'Start',
+        lines: 'Indicators used by the strategy',
+        toggleLine: 'Show or hide',
+        fixedPrice: 'Fixed price'
+      },
+      share: {
+        button: 'Copy link',
+        copied:
+          'Link copied. Whoever opens it gets a copy of this strategy, not your results.',
+        copyYourself: 'Your browser did not allow copying. Copy the link here:',
+        fixFirst: 'Fix the problems in this strategy to share it',
+        link: 'Link to this strategy',
+        title: 'Shared strategy',
+        received: '"{name}", set up for {symbol} on {timeframe} candles:',
+        invalid:
+          'This link does not contain a strategy that can be read. It may have been cut off.',
+        add: 'Add to my strategies',
+        dismiss: 'Dismiss'
+      },
+      comparison: {
+        title: 'Compare runs',
+        runAll: 'Run all my strategies ({count})',
+        needsTwo:
+          'Save at least two strategies to run them all on the same prices.',
+        leftOut: 'Left out until their problems are fixed: {names}.',
+        empty: 'Every backtest you run is listed here, to compare them.',
+        clear: 'Clear',
+        strategy: 'Strategy',
+        settings:
+          'Starting money: {money}. Fee: {fee}%. Slippage: {slippage}%. Fees paid: {paid}.',
+        maxInvested: 'Most invested: {money}.',
+        return: 'Return',
+        versusHold: 'Against holding',
+        drawdown: 'Largest drop',
+        winRate: 'Winning sells',
+        trades: 'Trades',
+        actions: 'Actions',
+        open: 'Open',
+        openNote: 'Go back to this strategy and these prices',
+        remove: 'Remove {name}',
+        note: 'Only runs on the same symbol and period can be compared directly. "Against holding" is the return minus what buying and holding would have made.'
       },
       trades: {
         title: 'Trades ({count})',

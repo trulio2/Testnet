@@ -362,6 +362,34 @@ describe('moving averages', () => {
   })
 })
 
+describe('lines for the chart', () => {
+  it('has one per target, with a value for each tested candle', () => {
+    const average: ConditionTarget = {
+      type: 'movingAverage',
+      method: 'sma',
+      length: 2,
+      timeframe: '1d'
+    }
+    const { candles, targetLines } = run(
+      fromCloses([10, 20, 30, 40]),
+      [
+        buy([when('below', average), when('below', 15)]),
+        sell([
+          when('above', average),
+          when('above', { type: 'averageCost', percent: 5 })
+        ])
+      ],
+      { start: START + DAY }
+    )
+
+    expect(candles).toHaveLength(3)
+    expect(targetLines).toEqual([
+      { target: average, values: [15, 25, 35] },
+      { target: { type: 'price', price: 15 }, values: [15, 15, 15] }
+    ])
+  })
+})
+
 describe('pivots', () => {
   const pivot = (level: 'P' | 'R1' | 'S3') =>
     ({ type: 'pivot', pivotType: 'fibonacci', period: 'week', level }) as const

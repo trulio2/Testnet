@@ -10,7 +10,7 @@ import type {
   PivotPeriod,
   PivotType
 } from './indicator.types'
-import type { Candle, Timeframe, TradeSide } from './market.types'
+import type { Candle, SymbolId, Timeframe, TradeSide } from './market.types'
 
 export type AverageTimeframe = Timeframe | '1w'
 
@@ -140,8 +140,17 @@ export interface LateCondition {
   from: number | null
 }
 
+export type MarketTarget = Exclude<ConditionTarget, { type: 'averageCost' }>
+
+// What the strategy compared the price with, for each candle of the test.
+export interface TargetLine {
+  target: MarketTarget
+  values: (number | undefined)[]
+}
+
 export interface BacktestResult {
   candles: Candle[]
+  targetLines: TargetLine[]
   trades: BacktestTrade[]
   equity: EquityPoint[]
   stats: BacktestStats
@@ -169,7 +178,13 @@ export type BacktestOutcome =
   | { ok: false; reason: 'invalidStrategy'; problems: StrategyProblem[] }
 
 export type StrategyTemplate =
-  'weeklyPivots' | 'averageCross' | 'targetAndStop' | 'blank'
+  | 'weeklyPivots'
+  | 'averageCross'
+  | 'targetAndStop'
+  | 'trendDips'
+  | 'scaleIn'
+  | 'breakout'
+  | 'blank'
 
 export interface SavedStrategy {
   id: number
@@ -179,6 +194,24 @@ export interface SavedStrategy {
   template: StrategyTemplate
   slippageRate: number
   strategy: Strategy
+}
+
+// What a link carries. The dates stay out, because "the last year" goes stale.
+export type SharedStrategy = Omit<SavedStrategy, 'id'> & {
+  symbol: SymbolId
+  timeframe: Timeframe
+}
+
+// A finished run without its candles, small enough to keep and compare.
+export interface PastRun {
+  id: number
+  name: string
+  template: StrategyTemplate
+  config: BacktestConfig
+  // The first and last candle tested, in seconds.
+  start: number
+  end: number
+  stats: BacktestStats
 }
 
 export type BacktestRun =
@@ -191,8 +224,11 @@ export interface BacktestState {
   strategies: SavedStrategy[]
   activeId: number
   run: BacktestRun
+  // The newest first.
+  pastRuns: PastRun[]
   setStrategies(strategies: SavedStrategy[], activeId: number): void
   setRun(run: BacktestRun): void
+  setPastRuns(pastRuns: PastRun[]): void
 }
 
 export interface IBacktestService {
@@ -211,6 +247,16 @@ export interface IBacktestService {
   getRun(): BacktestRun
   // Tests the active strategy on the selected prices.
   start(feeRate: number): Promise<void>
+  // Tests every saved strategy that has no problems on the same prices.
+  startAll(feeRate: number): Promise<void>
+  getPastRuns(): PastRun[]
+  // Goes back to what a past run tested, as a copy when it has changed since.
+  openPastRun(id: number, copyName: string): void
+  removePastRun(id: number): void
+  clearPastRuns(): void
+  getShareLink(): string
+  readShared(text: string): SharedStrategy | null
+  addShared(shared: SharedStrategy): void
   cancel(): void
   run(
     config: BacktestConfig,

@@ -10,7 +10,8 @@ import type {
   Strategy,
   StrategyCondition,
   StrategyRule,
-  SymbolConfig
+  SymbolConfig,
+  TargetLine
 } from '@/types'
 import { roundToDecimals } from '@/utils'
 import { getTargetValues, type PriceSeries } from './backtest.series'
@@ -140,6 +141,7 @@ export function runBacktest({
   const tested = firstIndex === -1 ? [] : candles.slice(firstIndex)
   const values: ConditionValues = new Map()
   const lateConditions: LateCondition[] = []
+  const targetLines = new Map<string, TargetLine>()
   const states = new Map<number, RuleState>(
     rules.map(({ id }) => [id, { hasActed: false, actedAt: 0 }])
   )
@@ -179,6 +181,14 @@ export function runBacktest({
     )
 
     values.set(condition.id, targets)
+
+    // Conditions can share one, such as a buy above and a sell below an average.
+    if (firstIndex !== -1) {
+      targetLines.set(JSON.stringify(condition.target), {
+        target: condition.target,
+        values: targets.slice(firstIndex)
+      })
+    }
 
     if (firstIndex !== -1 && from !== firstIndex) {
       lateConditions.push({
@@ -320,6 +330,7 @@ export function runBacktest({
 
   return {
     candles: tested,
+    targetLines: [...targetLines.values()],
     trades,
     equity,
     stats: getStats({
