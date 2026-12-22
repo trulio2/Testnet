@@ -1,9 +1,16 @@
-import { HistoryForm, HistoryResult } from '@/components'
-import { useLocale } from '@/modules/services'
+import {
+  BacktestSettings,
+  BacktestSummary,
+  HistoryForm,
+  HistoryResult,
+  StrategyBuilder
+} from '@/components'
+import { useHistoryLoad, useLocale } from '@/modules/services'
 import './Backtest.css'
 
 function Backtest() {
   const { t } = useLocale()
+  const { status } = useHistoryLoad()
 
   return (
     <div className="backtest-page">
@@ -12,8 +19,15 @@ function Backtest() {
         <p>{t('pages.backtest.description')}</p>
       </header>
       <div className="backtest-layout">
-        <HistoryForm />
-        <HistoryResult />
+        <div className="backtest-column">
+          <HistoryForm />
+          <BacktestSettings />
+        </div>
+        <div className="backtest-column">
+          <StrategyBuilder />
+          <BacktestSummary />
+          {status !== 'idle' && <HistoryResult />}
+        </div>
       </div>
     </div>
   )

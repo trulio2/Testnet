@@ -14,7 +14,7 @@ export const pt: ITranslations = {
     backtest: {
       title: 'Backtest',
       description:
-        'Carregue preços passados de um símbolo e período para testar estratégias.'
+        'Teste uma estratégia em preços passados e veja como ela teria se saído.'
     },
     changelog: {}
   },
@@ -26,6 +26,146 @@ export const pt: ITranslations = {
   },
 
   components: {
+    backtest: {
+      strategy: 'Estratégia',
+      saved: 'Estratégias salvas',
+      name: 'Nome',
+      new: 'Nova',
+      chooseTemplate: 'Começar com',
+      duplicate: 'Duplicar',
+      copyName: '{name} (cópia)',
+      delete: 'Excluir',
+      deleteConfirm: 'Excluir a estratégia "{name}"?',
+      templates: {
+        weeklyPivots: 'Comprar quedas da semana, vender na alta',
+        averageCross: 'Cruzamento de média móvel',
+        targetAndStop: 'Queda com alvo e stop',
+        blank: 'Estratégia em branco'
+      },
+      templateNotes: {
+        weeklyPivots:
+          'Compra abaixo da média de 120 dias e do S3 semanal. Vende uma parte acima do R1 semanal.',
+        averageCross:
+          'Compra quando o preço cruza para cima da média de 50 dias e vende quando cruza de volta.',
+        targetAndStop:
+          'Compra uma queda abaixo da média de 20 dias. Vende 10% acima do preço de compra, ou 5% abaixo.',
+        blank: 'Uma regra de compra para mudar como quiser.'
+      },
+      sides: { buy: 'Comprar', sell: 'Vender' },
+      sideTitles: { buy: 'Quando comprar', sell: 'Quando vender' },
+      ruleTitles: {
+        buy: 'Regra de compra {number}',
+        sell: 'Regra de venda {number}'
+      },
+      addRule: {
+        buy: 'Adicionar regra de compra',
+        sell: 'Adicionar regra de venda'
+      },
+      removeRule: 'Remover {title}',
+      or: 'ou',
+      addCondition: 'Adicionar condição',
+      removeCondition: 'Remover condição',
+      needs: { required: 'Obrigatória', optional: 'Opcional' },
+      comparisons: {
+        below: 'Preço abaixo de',
+        above: 'Preço acima de',
+        crossesBelow: 'Preço cruza para baixo de',
+        crossesAbove: 'Preço cruza para cima de'
+      },
+      targets: {
+        movingAverage: 'média móvel',
+        pivot: 'nível de pivô',
+        price: 'preço fixo',
+        averageCost: 'meu preço médio de compra'
+      },
+      descriptions: {
+        movingAverage: '{method} {length} ({timeframe})',
+        pivot: '{type} {level} ({period})',
+        averageCost: 'preço médio de compra {percent}%'
+      },
+      atLeast: 'Pelo menos',
+      ofOptional: 'das condições opcionais ({count}) devem ser verdadeiras',
+      sizes: {
+        percentOfCapital: '% do dinheiro inicial',
+        percentOfCash: '% do dinheiro restante',
+        amount: '{quote}',
+        percentOfHolding: '% do que eu tenho',
+        quantity: '{base}'
+      },
+      repeats: {
+        once: 'uma vez, até as condições mudarem',
+        every: 'de novo enquanto valer, a cada'
+      },
+      candles: 'candles',
+      fields: {
+        need: 'Obrigatória ou opcional',
+        comparison: 'Comparação',
+        target: 'Comparar com',
+        price: 'Preço',
+        percent: 'Porcentagem acima ou abaixo',
+        method: 'Tipo de média',
+        length: 'Período da média',
+        averageTimeframe: 'Tamanho do candle da média',
+        pivotPeriod: 'Período do pivô',
+        pivotType: 'Tipo de pivô',
+        level: 'Nível do pivô',
+        minOptional: 'Condições opcionais necessárias',
+        size: 'Tamanho',
+        sizeUnit: 'Tipo de tamanho',
+        repeat: 'Com que frequência',
+        candles: 'Candles entre repetições'
+      },
+      timingNote:
+        'As regras são verificadas quando um candle fecha e executadas na abertura do próximo. Se regras de compra e venda valerem juntas, só a venda acontece.',
+      settings: 'Dinheiro e custos',
+      startingBalance: 'Dinheiro inicial ({currency})',
+      maxInvested: 'Máximo investido ({currency})',
+      noLimit: 'Sem limite',
+      slippage: 'Slippage (%)',
+      feeNote:
+        'Cada execução paga a sua taxa taker de {symbol}, de {fee}%, que você pode mudar na página Carteira. A sua conta de negociação não é afetada.',
+      run: 'Executar backtest',
+      cancel: 'Cancelar',
+      running: 'Carregando preços e testando…',
+      fixProblems: 'Corrija primeiro os problemas marcados na estratégia.',
+      problems: {
+        noBuyRule: 'Adicione pelo menos uma regra de compra.',
+        noConditions: 'Adicione pelo menos uma condição.',
+        tooManyOptional:
+          'Isto exige mais condições opcionais do que as que existem.',
+        invalidNumber: 'Um destes números não é válido.',
+        timeframeTooSmall:
+          'A média precisa de candles pelo menos tão grandes quanto os testados.',
+        unknownLevel: 'Este tipo de pivô não tem este nível.'
+      },
+      results: 'Resultados do backtest',
+      empty: 'Execute o backtest para ver como a estratégia teria se saído.',
+      outdated:
+        'Você mudou algo desde esta execução. Execute de novo para atualizar os resultados.',
+      noTrades:
+        'Nenhuma regra pôde agir neste período, então nada foi negociado.',
+      readyLate:
+        '"{condition}" não tinha valor até {date}, porque não há preços anteriores suficientes.',
+      neverReady:
+        '"{condition}" nunca teve um valor, porque não há preços anteriores suficientes.',
+      stats: {
+        return: 'Retorno',
+        versusHold: 'Comprar e manter: {value}',
+        finalValue: 'Valor final',
+        drawdown: 'Maior queda',
+        winRate: 'Vendas com lucro',
+        winRateNote: 'Parte das vendas que deu lucro',
+        trades: 'Negociações',
+        tradeCounts: '{buys} compras, {sells} vendas',
+        profitFactor: 'Fator de lucro',
+        profitFactorNote: 'Dinheiro ganho para cada 1 perdido',
+        fees: 'Taxas pagas',
+        timeInvested: 'Tempo investido',
+        realized: 'Lucro das vendas',
+        stillHeld: 'Ainda em carteira no fim',
+        stillHeldNote: 'Comprado a {price} em média: {result}'
+      }
+    },
     history: {
       title: 'Dados de preço',
       result: 'Preços carregados',
@@ -50,9 +190,9 @@ export const pt: ITranslations = {
       getKey: 'Obter uma chave gratuita',
       keySaved: 'Chave de API salva neste navegador.',
       removeKey: 'Remover',
-      load: 'Carregar preços',
+      load: 'Ver preços',
       cancel: 'Cancelar',
-      empty: 'Escolha um símbolo e um período e carregue os preços.',
+      empty: 'Escolha um símbolo e um período para ver os preços.',
       loading: 'Carregando preços…',
       waiting:
         'O Twelve Data limita as requisições por minuto. O carregamento continua sozinho em menos de um minuto.',

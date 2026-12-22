@@ -4,6 +4,19 @@ export default class ChangelogRepository implements IChangelogRepository {
   public getEntries(): ChangelogEntry[] {
     return [
       {
+        version: '0.9.0',
+        items: [
+          {
+            type: 'added',
+            text: 'Build and run strategies on the Backtest page. Combine required and optional conditions on moving averages, pivot levels, fixed prices and your average buy price, and choose how much each rule buys or sells.'
+          },
+          {
+            type: 'added',
+            text: 'Backtest results with return, largest drop, winning sells and fees, next to simply buying and holding. Strategies are saved in this browser, and there are templates to start from.'
+          }
+        ]
+      },
+      {
         version: '0.8.0',
         items: [
           {

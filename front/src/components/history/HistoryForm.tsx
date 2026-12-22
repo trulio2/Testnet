@@ -126,11 +126,11 @@ export default function HistoryForm() {
         </>
       )}
       {isLoading ? (
-        <button type="button" className="history-submit" onClick={cancelLoad}>
+        <button type="button" className="history-button" onClick={cancelLoad}>
           {t('components.history.cancel')}
         </button>
       ) : (
-        <button type="submit" form="history-form" className="history-submit">
+        <button type="submit" form="history-form" className="history-button">
           {t('components.history.load')}
         </button>
       )}

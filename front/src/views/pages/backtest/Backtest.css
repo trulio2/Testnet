@@ -30,6 +30,13 @@
   gap: 16px;
 }
 
+.backtest-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
 .history-panel {
   border: 1px solid var(--dash-border);
   border-radius: 6px;
@@ -157,6 +164,237 @@
   cursor: pointer;
 }
 
+.history-submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.strategy-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+}
+
+.strategy-builder > p {
+  font-size: 12px;
+}
+
+.strategy-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.strategy-picker .history-button {
+  min-height: 32px;
+}
+
+.strategy-templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.strategy-templates .history-button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.strategy-templates span {
+  color: var(--dash-muted);
+}
+
+.strategy-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.strategy-side h3,
+.strategy-rule h4 {
+  margin: 0;
+  color: var(--dash-text);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.4;
+}
+
+.strategy-or {
+  align-self: center;
+  font-size: 12px;
+}
+
+.strategy-rule {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--dash-border);
+  border-radius: 6px;
+  background: var(--dash-panel-strong);
+}
+
+.strategy-rule header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.strategy-rule.buy h4,
+.strategy-rule.buy strong {
+  color: var(--dash-green);
+}
+
+.strategy-rule.sell h4,
+.strategy-rule.sell strong {
+  color: var(--dash-red);
+}
+
+.strategy-rule ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strategy-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.strategy-action {
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid var(--dash-border);
+}
+
+.strategy-line select,
+.strategy-line .strategy-number {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 4px 6px;
+  border: 1px solid var(--dash-border-strong);
+  border-radius: 4px;
+  background: var(--dash-bg);
+  color: var(--dash-text);
+  color-scheme: dark;
+  font: inherit;
+  font-size: 12px;
+}
+
+/* Where supported, as wide as the chosen option instead of the longest one. */
+.strategy-line select {
+  field-sizing: content;
+}
+
+.strategy-line .strategy-number {
+  width: 64px;
+  font-family: var(--mono);
+}
+
+.backtest-page .strategy-number[aria-invalid='true'] {
+  border-color: var(--dash-red);
+}
+
+.strategy-remove {
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dash-muted);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.strategy-condition-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.strategy-remove:hover {
+  color: var(--dash-red);
+}
+
+.backtest-page .strategy-problem {
+  color: var(--dash-red);
+  font-size: 12px;
+}
+
+.strategy-money {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+}
+
+.backtest-page .backtest-outdated {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--dash-border);
+  color: var(--dash-yellow);
+}
+
+.history-empty.backtest-empty {
+  min-height: 120px;
+}
+
+.backtest-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 14px 16px;
+  border-top: 1px solid var(--dash-border);
+}
+
+.backtest-stats dt {
+  color: var(--dash-muted);
+  font-size: 11px;
+}
+
+.backtest-stats dd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 2px 0 0;
+}
+
+.backtest-stats strong {
+  font-family: var(--mono);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.backtest-stats dd span {
+  color: var(--dash-muted);
+  font-size: 12px;
+}
+
+.strategy-line select:focus-visible,
+.strategy-line input:focus-visible,
+.strategy-remove:focus-visible,
 .history-field input:focus-visible,
 .history-field select:focus-visible,
 .history-button:focus-visible,
@@ -212,7 +450,23 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .strategy-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .history-chart {
     height: 340px;
+  }
+}
+
+/* Keeps the run button in view while editing a long strategy. */
+@media (min-width: 861px) {
+  .backtest-column:first-child {
+    align-self: stretch;
+  }
+
+  .backtest-column:first-child > :last-child {
+    position: sticky;
+    top: 16px;
   }
 }

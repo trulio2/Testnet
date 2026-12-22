@@ -47,9 +47,10 @@ function getTimeAt(candles: Candle[], index: number, stepSeconds: number) {
     : candles[lastIndex].time + (index - lastIndex) * stepSeconds
 }
 
-function getMovingAverageValues(
+// One result per value, undefined until there are enough of them.
+export function getMovingAverageValues(
   values: number[],
-  { method, length }: MovingAverageSettings
+  { method, length }: Pick<MovingAverageSettings, 'method' | 'length'>
 ): (number | undefined)[] {
   const results: (number | undefined)[] = []
   let sum = 0
@@ -309,28 +310,70 @@ export function resolvePivotPeriod(
   return seconds < DAY_SECONDS ? 'week' : 'month'
 }
 
-export function aggregateCandlesByYear(months: Candle[]): Candle[] {
-  const years = new Map<number, Candle>()
+function mergePeriods(
+  candles: Candle[],
+  getKey: (time: number) => number
+): Map<number, Candle> {
+  const periods = new Map<number, Candle>()
 
-  for (const month of months) {
-    const year = new Date(month.time * 1000).getUTCFullYear()
-    const current = years.get(year)
+  for (const candle of candles) {
+    const key = getKey(candle.time)
+    const current = periods.get(key)
 
-    years.set(
-      year,
+    periods.set(
+      key,
       current
         ? {
             ...current,
-            high: Math.max(current.high, month.high),
-            low: Math.min(current.low, month.low),
-            close: month.close,
-            volume: current.volume + month.volume
+            high: Math.max(current.high, candle.high),
+            low: Math.min(current.low, candle.low),
+            close: candle.close,
+            volume: current.volume + candle.volume
           }
-        : month
+        : candle
     )
   }
 
-  return [...years.values()]
+  return periods
+}
+
+export function aggregateCandlesByYear(months: Candle[]): Candle[] {
+  return [
+    ...mergePeriods(months, (time) =>
+      new Date(time * 1000).getUTCFullYear()
+    ).values()
+  ]
+}
+
+// Each result is stamped with the start of its period, even when the market only
+// opened later in it.
+export function aggregateCandles(
+  candles: Candle[],
+  period: PivotPeriod
+): Candle[] {
+  return [...mergePeriods(candles, (time) => getPeriodStart(period, time))].map(
+    ([time, candle]) => ({ ...candle, time })
+  )
+}
+
+// When the period containing `time` (seconds) starts. Weeks start on Monday, as they
+// do on Binance.
+export function getPeriodStart(period: PivotPeriod, time: number): number {
+  const day = Math.floor(time / DAY_SECONDS)
+
+  if (period === 'day') return day * DAY_SECONDS
+  // 1 January 1970 was a Thursday.
+  if (period === 'week') return (day - ((day + 3) % 7)) * DAY_SECONDS
+
+  const date = new Date(time * 1000)
+
+  return (
+    Date.UTC(
+      date.getUTCFullYear(),
+      period === 'month' ? date.getUTCMonth() : 0,
+      1
+    ) / 1000
+  )
 }
 
 // When the period starting at `startTime` (seconds) ends.

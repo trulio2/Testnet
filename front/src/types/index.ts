@@ -1,3 +1,4 @@
+export * from './backtest.types'
 export * from './changelog.types'
 export * from './history.types'
 export * from './indicator.types'

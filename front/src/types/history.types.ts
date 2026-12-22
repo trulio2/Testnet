@@ -77,6 +77,8 @@ export interface IHistoryService {
   hasApiKey(): boolean
   setApiKey(apiKey: string): void
   removeApiKey(): void
+  // What the selection asks for, or null when its dates don't make a period.
+  getRequest(): HistoryRequest | null
   getLoad(): HistoryLoad
   load(): Promise<void>
   cancelLoad(): void

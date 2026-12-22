@@ -1,4 +1,14 @@
+import type {
+  BuySize,
+  Comparison,
+  ConditionTarget,
+  RuleRepeat,
+  SellSize,
+  StrategyProblemReason,
+  StrategyTemplate
+} from './backtest.types'
 import type { HistoryFailure, HistorySource } from './history.types'
+import type { TradeSide } from './market.types'
 
 export type Locale = 'en' | 'pt'
 
@@ -25,6 +35,89 @@ interface INav {
 }
 
 interface IComponents {
+  backtest: {
+    strategy: string
+    saved: string
+    name: string
+    new: string
+    chooseTemplate: string
+    duplicate: string
+    copyName: string
+    delete: string
+    deleteConfirm: string
+    templates: Record<StrategyTemplate, string>
+    templateNotes: Record<StrategyTemplate, string>
+    sides: Record<TradeSide, string>
+    sideTitles: Record<TradeSide, string>
+    ruleTitles: Record<TradeSide, string>
+    addRule: Record<TradeSide, string>
+    removeRule: string
+    or: string
+    addCondition: string
+    removeCondition: string
+    needs: Record<'required' | 'optional', string>
+    comparisons: Record<Comparison, string>
+    targets: Record<ConditionTarget['type'], string>
+    descriptions: Record<'movingAverage' | 'pivot' | 'averageCost', string>
+    atLeast: string
+    ofOptional: string
+    sizes: Record<BuySize['type'] | SellSize['type'], string>
+    repeats: Record<RuleRepeat['type'], string>
+    candles: string
+    fields: {
+      need: string
+      comparison: string
+      target: string
+      price: string
+      percent: string
+      method: string
+      length: string
+      averageTimeframe: string
+      pivotPeriod: string
+      pivotType: string
+      level: string
+      minOptional: string
+      size: string
+      sizeUnit: string
+      repeat: string
+      candles: string
+    }
+    timingNote: string
+    settings: string
+    startingBalance: string
+    maxInvested: string
+    noLimit: string
+    slippage: string
+    feeNote: string
+    run: string
+    cancel: string
+    running: string
+    fixProblems: string
+    problems: Record<StrategyProblemReason, string>
+    results: string
+    empty: string
+    outdated: string
+    noTrades: string
+    readyLate: string
+    neverReady: string
+    stats: {
+      return: string
+      versusHold: string
+      finalValue: string
+      drawdown: string
+      winRate: string
+      winRateNote: string
+      trades: string
+      tradeCounts: string
+      profitFactor: string
+      profitFactorNote: string
+      fees: string
+      timeInvested: string
+      realized: string
+      stillHeld: string
+      stillHeldNote: string
+    }
+  }
   history: {
     title: string
     result: string

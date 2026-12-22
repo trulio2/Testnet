@@ -14,7 +14,7 @@ export const en: ITranslations = {
     backtest: {
       title: 'Backtest',
       description:
-        'Load past prices for a symbol and period to test strategies on.'
+        'Test a strategy on past prices, and see how it would have done.'
     },
     changelog: {}
   },
@@ -25,6 +25,138 @@ export const en: ITranslations = {
     changelog: 'Changelog'
   },
   components: {
+    backtest: {
+      strategy: 'Strategy',
+      saved: 'Saved strategies',
+      name: 'Name',
+      new: 'New',
+      chooseTemplate: 'Start from',
+      duplicate: 'Duplicate',
+      copyName: '{name} (copy)',
+      delete: 'Delete',
+      deleteConfirm: 'Delete the strategy "{name}"?',
+      templates: {
+        weeklyPivots: 'Buy weekly dips, sell strength',
+        averageCross: 'Moving average cross',
+        targetAndStop: 'Dip with target and stop',
+        blank: 'Blank strategy'
+      },
+      templateNotes: {
+        weeklyPivots:
+          'Buys below the 120-day average and the weekly S3. Sells part of it above the weekly R1.',
+        averageCross:
+          'Buys when the price crosses above its 50-day average, and sells when it crosses back.',
+        targetAndStop:
+          'Buys a drop below the 20-day average. Sells 10% above the buy price, or 5% below it.',
+        blank: 'One buy rule to change as you like.'
+      },
+      sides: { buy: 'Buy', sell: 'Sell' },
+      sideTitles: { buy: 'When to buy', sell: 'When to sell' },
+      ruleTitles: { buy: 'Buy rule {number}', sell: 'Sell rule {number}' },
+      addRule: { buy: 'Add buy rule', sell: 'Add sell rule' },
+      removeRule: 'Remove {title}',
+      or: 'or',
+      addCondition: 'Add condition',
+      removeCondition: 'Remove condition',
+      needs: { required: 'Required', optional: 'Optional' },
+      comparisons: {
+        below: 'Price is below',
+        above: 'Price is above',
+        crossesBelow: 'Price crosses below',
+        crossesAbove: 'Price crosses above'
+      },
+      targets: {
+        movingAverage: 'moving average',
+        pivot: 'pivot level',
+        price: 'fixed price',
+        averageCost: 'my average buy price'
+      },
+      descriptions: {
+        movingAverage: '{method} {length} ({timeframe})',
+        pivot: '{type} {level} ({period})',
+        averageCost: 'average buy price {percent}%'
+      },
+      atLeast: 'At least',
+      ofOptional: 'of the optional conditions ({count}) must be true',
+      sizes: {
+        percentOfCapital: '% of starting money',
+        percentOfCash: '% of money left',
+        amount: '{quote}',
+        percentOfHolding: '% of what I hold',
+        quantity: '{base}'
+      },
+      repeats: {
+        once: 'once, until the conditions reset',
+        every: 'again while true, every'
+      },
+      candles: 'candles',
+      fields: {
+        need: 'Required or optional',
+        comparison: 'Comparison',
+        target: 'Compare with',
+        price: 'Price',
+        percent: 'Percent above or below',
+        method: 'Average type',
+        length: 'Average length',
+        averageTimeframe: 'Average candle size',
+        pivotPeriod: 'Pivot period',
+        pivotType: 'Pivot type',
+        level: 'Pivot level',
+        minOptional: 'Optional conditions needed',
+        size: 'Size',
+        sizeUnit: 'Size type',
+        repeat: 'How often',
+        candles: 'Candles between repeats'
+      },
+      timingNote:
+        'Rules are checked when a candle closes and fill at the open of the next one. If buy and sell rules are true together, only the sell happens.',
+      settings: 'Money and costs',
+      startingBalance: 'Starting money ({currency})',
+      maxInvested: 'Most invested ({currency})',
+      noLimit: 'No limit',
+      slippage: 'Slippage (%)',
+      feeNote:
+        'Each fill pays your {symbol} taker fee of {fee}%, which you can change on the Wallet page. Your trading account is not affected.',
+      run: 'Run backtest',
+      cancel: 'Cancel',
+      running: 'Loading prices and testing…',
+      fixProblems: 'Fix the problems marked in the strategy first.',
+      problems: {
+        noBuyRule: 'Add at least one buy rule.',
+        noConditions: 'Add at least one condition.',
+        tooManyOptional: 'This needs more optional conditions than there are.',
+        invalidNumber: 'One of these numbers is not valid.',
+        timeframeTooSmall:
+          'The average needs candles at least as large as the ones being tested.',
+        unknownLevel: 'This pivot type does not have this level.'
+      },
+      results: 'Backtest results',
+      empty: 'Run the backtest to see how the strategy would have done.',
+      outdated:
+        'You have changed something since this run. Run it again to update the results.',
+      noTrades: 'No rule could act in this period, so nothing was traded.',
+      readyLate:
+        '"{condition}" had no value until {date}, because there are not enough earlier prices.',
+      neverReady:
+        '"{condition}" never had a value, because there are not enough earlier prices.',
+      stats: {
+        return: 'Return',
+        versusHold: 'Buy and hold: {value}',
+        finalValue: 'Final value',
+        drawdown: 'Largest drop',
+        winRate: 'Winning sells',
+        winRateNote: 'Sells that made a profit',
+        trades: 'Trades',
+        tradeCounts: '{buys} buys, {sells} sells',
+        profitFactor: 'Profit factor',
+        profitFactorNote: 'Money won for each 1 lost',
+        fees: 'Fees paid',
+        timeInvested: 'Time invested',
+        realized: 'Profit from sells',
+        stillHeld: 'Still held at the end',
+        stillHeldNote: 'Bought at {price} on average: {result}'
+      }
+    },
     history: {
       title: 'Price data',
       result: 'Loaded prices',
@@ -49,9 +181,9 @@ export const en: ITranslations = {
       getKey: 'Get a free key',
       keySaved: 'API key saved in this browser.',
       removeKey: 'Remove',
-      load: 'Load prices',
+      load: 'Preview prices',
       cancel: 'Cancel',
-      empty: 'Choose a symbol and period, then load its prices.',
+      empty: 'Choose a symbol and period, then preview its prices.',
       loading: 'Loading prices…',
       waiting:
         'Twelve Data limits requests per minute. This continues by itself in under a minute.',

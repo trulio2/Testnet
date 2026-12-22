@@ -1,5 +1,6 @@
 // Imported by file, not through the services barrel: the barrel also exports
 // hooks that call IoC at module load, which would make this a circular import.
+import BacktestService from '@/modules/services/backtest/backtest.service'
 import ChangelogRepository from '@/modules/services/changelog/changelog.repository'
 import ChangelogService from '@/modules/services/changelog/changelog.service'
 import HistoryRepository from '@/modules/services/history/history.repository'
@@ -13,6 +14,7 @@ import TradingService from '@/modules/services/trading/trading.service'
 import {
   type IChangelogRepository,
   type IHistoryRepository,
+  type IHistoryService,
   type IMarketRepository,
   type IMarketService,
   REPOSITORIES,
@@ -30,6 +32,12 @@ class IoC {
     let newInstance: unknown
 
     switch (name) {
+      case SERVICES.BACKTEST:
+        newInstance = new BacktestService(
+          this.getOrCreateInstance<IHistoryService>(SERVICES.HISTORY)
+        )
+        break
+
       case SERVICES.CHANGELOG:
         newInstance = new ChangelogService(
           this.getOrCreateInstance<IChangelogRepository>(REPOSITORIES.CHANGELOG)

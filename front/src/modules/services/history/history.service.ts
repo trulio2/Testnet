@@ -88,6 +88,14 @@ export default class HistoryService implements IHistoryService {
     this.setApiKey('')
   }
 
+  public getRequest(): HistoryRequest | null {
+    const { from, source, symbol, timeframe, to } =
+      historyStore.getState().selection
+    const range = parseDateRange(from, to, this.marketService.getMarketTime())
+
+    return range && { symbol, source, timeframe, ...range }
+  }
+
   public getLoad(): HistoryLoad {
     return historyStore((state) => state.load)
   }
@@ -95,24 +103,14 @@ export default class HistoryService implements IHistoryService {
   public async load(): Promise<void> {
     this.cancelLoad()
 
-    const { selection, setLoad } = historyStore.getState()
-    const range = parseDateRange(
-      selection.from,
-      selection.to,
-      this.marketService.getMarketTime()
-    )
+    const { setLoad } = historyStore.getState()
+    const request = this.getRequest()
 
-    if (!range) {
+    if (!request) {
       setLoad({ status: 'failed', reason: 'invalidRange' })
       return
     }
 
-    const request: HistoryRequest = {
-      symbol: selection.symbol,
-      source: selection.source,
-      timeframe: selection.timeframe,
-      ...range
-    }
     const controller = new AbortController()
 
     this.currentLoad = controller

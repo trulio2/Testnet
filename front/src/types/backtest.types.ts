@@ -1,0 +1,219 @@
+import type {
+  HistoryFailure,
+  HistoryLoadOptions,
+  HistoryProgress,
+  HistoryRequest
+} from './history.types'
+import type {
+  MovingAverageMethod,
+  PivotLevelName,
+  PivotPeriod,
+  PivotType
+} from './indicator.types'
+import type { Candle, Timeframe, TradeSide } from './market.types'
+
+export type AverageTimeframe = Timeframe | '1w'
+
+// What a candle's close is compared with.
+export type ConditionTarget =
+  | { type: 'price'; price: number }
+  | {
+      type: 'movingAverage'
+      method: MovingAverageMethod
+      length: number
+      timeframe: AverageTimeframe
+    }
+  | {
+      type: 'pivot'
+      pivotType: PivotType
+      period: PivotPeriod
+      level: PivotLevelName
+    }
+  // The average buy price plus a percentage, which can be negative. Never met while
+  // nothing is held.
+  | { type: 'averageCost'; percent: number }
+
+export type Comparison = 'below' | 'above' | 'crossesBelow' | 'crossesAbove'
+
+export interface StrategyCondition {
+  id: number
+  isRequired: boolean
+  comparison: Comparison
+  target: ConditionTarget
+}
+
+export type BuySize =
+  // In the quote currency, fee included.
+  | { type: 'amount'; value: number }
+  | { type: 'percentOfCapital'; value: number }
+  | { type: 'percentOfCash'; value: number }
+
+export type SellSize =
+  | { type: 'quantity'; value: number }
+  | { type: 'percentOfHolding'; value: number }
+
+// How often a rule can act while its conditions stay true.
+export type RuleRepeat = { type: 'once' } | { type: 'every'; candles: number }
+
+interface RuleBase {
+  id: number
+  conditions: StrategyCondition[]
+  // How many of the conditions that aren't required must also be true.
+  minOptional: number
+  repeat: RuleRepeat
+}
+
+export type StrategyRule =
+  | (RuleBase & { side: 'buy'; size: BuySize })
+  | (RuleBase & { side: 'sell'; size: SellSize })
+
+export interface Strategy {
+  rules: StrategyRule[]
+  startingBalance: number
+  // The most the holding may have cost, or null for no limit.
+  maxInvested: number | null
+}
+
+export interface BacktestCosts {
+  // Rates, not percentages: 0.0005 is 0.05%.
+  feeRate: number
+  slippageRate: number
+}
+
+export interface BacktestConfig extends BacktestCosts {
+  request: HistoryRequest
+  strategy: Strategy
+}
+
+export interface BacktestTrade {
+  id: number
+  ruleId: number
+  // The conditions that were true when the rule acted.
+  conditionIds: number[]
+  side: TradeSide
+  // The candle it filled in, at the open. The rule was met when the one before
+  // closed. In seconds, like candles.
+  time: number
+  price: number
+  qty: number
+  fee: number
+  // After the fees of both sides. Null for buys.
+  realizedPnl: number | null
+  holdingAfter: number
+  cashAfter: number
+}
+
+export interface EquityPoint {
+  time: number
+  equity: number
+  // What the same money would be worth if it had all been spent at the start.
+  buyAndHold: number
+}
+
+export interface BacktestStats {
+  startingBalance: number
+  finalEquity: number
+  profit: number
+  // Rates: 0.1 is 10%.
+  returnRate: number
+  buyAndHoldRate: number
+  maxDrawdownRate: number
+  buyAndHoldDrawdownRate: number
+  realizedPnl: number
+  // What the holding left at the end would add, after what it cost to buy.
+  unrealizedPnl: number
+  feesPaid: number
+  buys: number
+  sells: number
+  // Null without any sells.
+  winRate: number | null
+  // Money won for each unit lost. Null when nothing was lost.
+  profitFactor: number | null
+  // The share of candles that closed with something held.
+  timeInvestedRate: number
+}
+
+// A condition without a value yet at the start, such as an average that needs more
+// candles than there are. `from` is null when it never gets one.
+export interface LateCondition {
+  conditionId: number
+  from: number | null
+}
+
+export interface BacktestResult {
+  candles: Candle[]
+  trades: BacktestTrade[]
+  equity: EquityPoint[]
+  stats: BacktestStats
+  holding: { qty: number; averagePrice: number }
+  lateConditions: LateCondition[]
+}
+
+export type StrategyProblemReason =
+  | 'noBuyRule'
+  | 'noConditions'
+  | 'tooManyOptional'
+  | 'invalidNumber'
+  | 'timeframeTooSmall'
+  | 'unknownLevel'
+
+export interface StrategyProblem {
+  reason: StrategyProblemReason
+  ruleId?: number
+  conditionId?: number
+}
+
+export type BacktestOutcome =
+  | { ok: true; result: BacktestResult }
+  | { ok: false; reason: HistoryFailure }
+  | { ok: false; reason: 'invalidStrategy'; problems: StrategyProblem[] }
+
+export type StrategyTemplate =
+  'weeklyPivots' | 'averageCross' | 'targetAndStop' | 'blank'
+
+export interface SavedStrategy {
+  id: number
+  // Empty until the user names it. The template's name is shown meanwhile, so it
+  // follows the language.
+  name: string
+  template: StrategyTemplate
+  slippageRate: number
+  strategy: Strategy
+}
+
+export type BacktestRun =
+  | { status: 'idle' }
+  | { status: 'running'; progress: HistoryProgress }
+  | { status: 'failed'; reason: HistoryFailure }
+  | { status: 'ready'; config: BacktestConfig; result: BacktestResult }
+
+export interface BacktestState {
+  strategies: SavedStrategy[]
+  activeId: number
+  run: BacktestRun
+  setStrategies(strategies: SavedStrategy[], activeId: number): void
+  setRun(run: BacktestRun): void
+}
+
+export interface IBacktestService {
+  getStrategies(): SavedStrategy[]
+  getActiveStrategy(): SavedStrategy
+  selectStrategy(id: number): void
+  addStrategy(template: StrategyTemplate): void
+  duplicateStrategy(name: string): void
+  deleteStrategy(): void
+  updateSaved(
+    changes: Partial<Pick<SavedStrategy, 'name' | 'slippageRate'>>
+  ): void
+  // Each of these changes the active strategy.
+  updateStrategy(change: (strategy: Strategy) => Strategy): void
+  getProblems(strategy: Strategy, timeframe: Timeframe): StrategyProblem[]
+  getRun(): BacktestRun
+  // Tests the active strategy on the selected prices.
+  start(feeRate: number): Promise<void>
+  cancel(): void
+  run(
+    config: BacktestConfig,
+    options?: HistoryLoadOptions
+  ): Promise<BacktestOutcome>
+}

@@ -1,3 +1,12 @@
+import {
+  BacktestService,
+  useBacktest,
+  useConditionLabel,
+  useStrategies,
+  useStrategyActions,
+  useStrategyOptions,
+  useStrategyProblems
+} from './backtest'
 import { ChangelogRepository, ChangelogService } from './changelog'
 import {
   HistoryRepository,
@@ -60,6 +69,7 @@ import {
 } from './trading'
 
 export {
+  BacktestService,
   ChangelogRepository,
   ChangelogService,
   HistoryRepository,
@@ -72,7 +82,9 @@ export {
   TradingService,
   useAccountSummary,
   useActiveSymbol,
+  useBacktest,
   useCandles,
+  useConditionLabel,
   useConnectionStatus,
   useDocumentTitle,
   useFeeRates,
@@ -107,6 +119,10 @@ export {
   useRecentTrades,
   useSelectedTimeframe,
   useSessionStatus,
+  useStrategies,
+  useStrategyActions,
+  useStrategyOptions,
+  useStrategyProblems,
   useSymbol,
   useSymbolOrders,
   useSymbols,
