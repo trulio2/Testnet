@@ -18,13 +18,9 @@ import type {
   StrategyTemplate,
   Timeframe
 } from '@/types'
-import { SYMBOLS, TIMEFRAME_SECONDS, toIsoDate } from '@/utils'
+import { SYMBOLS, toIsoDate } from '@/utils'
 import { runBacktest } from './backtest.engine'
-import {
-  getSourceTimeframe,
-  getWarmupMs,
-  type PriceSeries
-} from './backtest.series'
+import { getWarmups, type PriceSeries } from './backtest.series'
 import { decodeStrategy, encodeStrategy, SHARE_PARAM } from './backtest.sharing'
 import { backtestStore } from './backtest.store'
 import { createSavedStrategy, getNextId } from './backtest.strategies'
@@ -335,7 +331,7 @@ export default class BacktestService implements IBacktestService {
   ): PriceSeries {
     const trimmed: PriceSeries = { timeframe, candles, larger: {} }
 
-    for (const [size, warmup] of this.getWarmups([strategy], request)) {
+    for (const [size, warmup] of getWarmups([strategy], request)) {
       const from = (request.from - warmup) / 1000
       const own = (size === timeframe ? candles : (larger[size] ?? [])).filter(
         ({ time }) => time >= from
@@ -355,7 +351,7 @@ export default class BacktestService implements IBacktestService {
     { onProgress, signal }: HistoryLoadOptions
   ): Promise<LoadedPrices> {
     const { timeframe } = request
-    const warmups = this.getWarmups(strategies, request)
+    const warmups = getWarmups(strategies, request)
     const done = new Map<Timeframe, number>()
     const waiting = new Set<Timeframe>()
     const results = await Promise.all(
@@ -417,31 +413,5 @@ export default class BacktestService implements IBacktestService {
       ),
       active.id
     )
-  }
-
-  // The candle sizes to load, and how long before the test each has to start.
-  private getWarmups(
-    strategies: Strategy[],
-    { source, timeframe }: HistoryRequest
-  ): Map<Timeframe, number> {
-    // One candle before the first, to tell whether that one crossed something.
-    const warmups = new Map([[timeframe, TIMEFRAME_SECONDS[timeframe] * 1000]])
-
-    const conditions = strategies
-      .flatMap(({ rules }) => rules)
-      .flatMap((rule) => rule.conditions)
-
-    for (const { target } of conditions) {
-      const size = getSourceTimeframe(target)
-
-      if (!size) continue
-
-      warmups.set(
-        size,
-        Math.max(warmups.get(size) ?? 0, getWarmupMs(target, source))
-      )
-    }
-
-    return warmups
   }
 }

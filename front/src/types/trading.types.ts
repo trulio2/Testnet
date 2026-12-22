@@ -100,6 +100,22 @@ export interface SpotHoldingView extends SpotHolding {
   unrealizedPnl: number
 }
 
+// What the account allows for spot trades on a symbol right now.
+export interface SpotFunds {
+  held: number
+  sellable: number
+  spendable: number
+  takerRate: number
+}
+
+export interface PastSpotTrade {
+  symbol: SymbolId
+  side: TradeSide
+  qty: number
+  price: number
+  time: number
+}
+
 export interface LiquidationNotice {
   id: number
   symbol: SymbolId
@@ -315,6 +331,16 @@ export interface ITradingService {
   getFills(): Fill[]
   getOrderDraft(symbol: SymbolId): OrderDraft
   updateOrderDraft(symbol: SymbolId, changes: Partial<OrderDraft>): void
+  canTrade(symbol: SymbolId): boolean
+  // For use outside a component.
+  readSpotFunds(symbol: SymbolId): SpotFunds
+  getMarketFillPrice(
+    symbol: SymbolId,
+    side: TradeSide,
+    qty: number
+  ): number | undefined
+  fillPastSpot(trade: PastSpotTrade): PlaceOrderResult
+  subscribeReset(listener: () => void): () => void
   placeOrder(request: OrderRequest): PlaceOrderResult
   cancelOrder(orderId: number): void
   closePosition(symbol: SymbolId): PlaceOrderResult

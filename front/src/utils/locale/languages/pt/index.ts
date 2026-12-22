@@ -9,7 +9,7 @@ export const pt: ITranslations = {
         'Fundos simulados para testes. USD garante BTC/USD, as ações e o ouro, e BRL garante USD/BRL. USD comprado ou vendido no spot de USD/BRL usa este mesmo saldo em USD.',
       reset: 'Redefinir conta',
       resetConfirm:
-        'Redefinir a conta? Os saldos voltam aos valores iniciais, e posições, saldos spot, ordens abertas, execuções e histórico de fundos serão apagados.'
+        'Redefinir a conta? Os saldos voltam aos valores iniciais, e posições, saldos spot, ordens abertas, execuções, histórico de fundos e estratégias ao vivo serão apagados.'
     },
     backtest: {
       title: 'Backtest',
@@ -530,7 +530,66 @@ export const pt: ITranslations = {
       value: 'Valor',
       unrealizedPnl: 'PnL não realizado'
     },
+    live: {
+      title: 'Estratégias ao vivo',
+      start: 'Operar ao vivo',
+      startNote:
+        'Negocia {symbol} spot com {money} da sua conta, verificando as regras sempre que um candle de {timeframe} fecha. Usa sempre os preços da Binance.',
+      startButton: 'Começar a operar ao vivo',
+      started: 'Iniciada. Mudanças posteriores na estratégia não a afetam.',
+      startFailures: {
+        invalidStrategy: 'Corrija antes os problemas marcados na estratégia.',
+        symbolBusy:
+          'Uma estratégia já está negociando {symbol}. Pare-a antes de iniciar outra.',
+        insufficientFunds:
+          'Sua conta não tem {money} livres. Adicione fundos ou reduza o dinheiro inicial.',
+        marketUnavailable:
+          'Os dados de mercado ainda não estão prontos. Tente novamente em instantes.'
+      },
+      strategy: 'Estratégia',
+      status: 'Status',
+      statuses: {
+        running: 'Em execução',
+        retrying: 'Sem preços, tentando de novo',
+        stopped: 'Parada'
+      },
+      nextCheck: 'Próxima verificação às {time} UTC',
+      failed:
+        'Não foi possível carregar os preços. Nova tentativa a cada 30 segundos.',
+      stoppedAt: 'Parada às {time} UTC',
+      stop: 'Parar',
+      stopAndSell: 'Parar e vender',
+      sellFailed:
+        'A venda foi recusada, então ela continua em execução. Você pode pará-la sem vender.',
+      remove: 'Remover',
+      value: 'Valor',
+      return: 'Retorno',
+      holding: 'Em carteira',
+      holdingAt: '{qty} {base} a {price}',
+      cash: 'Dinheiro restante',
+      missing:
+        'Ainda não há preços passados suficientes para {targets}. Condições que dependem disso contam como falsas.',
+      issues: {
+        noFunds:
+          'Não executou a {side} às {time} UTC: não há {quote} livre suficiente na sua conta.',
+        noCoins:
+          'Não executou a {side} às {time} UTC: o {base} dela está reservado para suas ordens abertas.',
+        refused: 'Não executou a {side} às {time} UTC: a ordem foi recusada.',
+        soldByHand:
+          'Parte do {base} dela foi vendida fora da estratégia. Percebido às {time} UTC e contado como vendido a esse preço.'
+      },
+      rules: 'Regras',
+      trades: 'Negociações ({count})',
+      tradeCount: 'Negociações',
+      noTrades: 'Nada negociado ainda.',
+      missed: 'Executada ao preço da época, porque a página estava fechada.',
+      soldOnStop: 'Vendido ao parar',
+      note: 'A página precisa estar aberta para operar a preços ao vivo. O que ficou para trás enquanto ela estava fechada é calculado quando você volta, aos preços da época.'
+    },
     ordersPanel: {
+      strategies: 'Estratégias',
+      strategiesEmpty:
+        'Nenhuma estratégia ao vivo. Inicie uma na página Backtest.',
       spot: 'Spot',
       spotEmpty: 'Nenhum saldo spot.',
       margin: 'Margem',

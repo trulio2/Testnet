@@ -4,6 +4,27 @@ export default class ChangelogRepository implements IChangelogRepository {
   public getEntries(): ChangelogEntry[] {
     return [
       {
+        version: '0.12.0',
+        items: [
+          {
+            type: 'added',
+            text: 'Trade a strategy live: start any saved strategy from the Backtest page, and it buys and sells spot with its own share of your account whenever its rules are met.'
+          },
+          {
+            type: 'added',
+            text: 'When you come back, live strategies work out the candles they missed and fill at the prices of that time.'
+          },
+          {
+            type: 'added',
+            text: 'Follow each live strategy on the Backtest page, or in the new Strategies tab under the chart.'
+          },
+          {
+            type: 'changed',
+            text: 'The 24h change, high, low and volume moved from the header to below the buy and sell buttons.'
+          }
+        ]
+      },
+      {
         version: '0.11.0',
         items: [
           {

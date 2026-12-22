@@ -4,8 +4,7 @@ import {
   useLastPrice,
   useLocale,
   useSymbol,
-  useSymbols,
-  useTicker
+  useSymbols
 } from '@/modules/services'
 import type { SymbolId } from '@/types'
 
@@ -39,40 +38,12 @@ function SymbolTab({ symbol, active }: { symbol: SymbolId; active: boolean }) {
 export default function TickerBar({ symbol }: { symbol: SymbolId }) {
   const { t } = useLocale()
   const { symbols } = useSymbols()
-  const { formatPrice, formatVolume, formatPercent } = useSymbol(symbol)
-  const ticker = useTicker(symbol)
-
-  const changeDirection = (ticker?.changePercent ?? 0) >= 0 ? 'up' : 'down'
 
   return (
-    <div className="ticker-bar">
-      <nav className="symbol-tabs" aria-label={t('components.ticker.symbols')}>
-        {symbols.map(({ id }) => (
-          <SymbolTab key={id} symbol={id} active={id === symbol} />
-        ))}
-      </nav>
-      <dl className="ticker-stats">
-        <div>
-          <dt>{t('components.ticker.change')}</dt>
-          <dd
-            className={ticker ? `ticker-change-${changeDirection}` : undefined}
-          >
-            {ticker ? `${formatPercent(ticker.changePercent)}%` : '—'}
-          </dd>
-        </div>
-        <div>
-          <dt>{t('components.ticker.high')}</dt>
-          <dd>{ticker ? formatPrice(ticker.high) : '—'}</dd>
-        </div>
-        <div>
-          <dt>{t('components.ticker.low')}</dt>
-          <dd>{ticker ? formatPrice(ticker.low) : '—'}</dd>
-        </div>
-        <div>
-          <dt>{t('components.ticker.volume')}</dt>
-          <dd>{ticker ? formatVolume(ticker.volume) : '—'}</dd>
-        </div>
-      </dl>
-    </div>
+    <nav className="symbol-tabs" aria-label={t('components.ticker.symbols')}>
+      {symbols.map(({ id }) => (
+        <SymbolTab key={id} symbol={id} active={id === symbol} />
+      ))}
+    </nav>
   )
 }

@@ -9,7 +9,7 @@ export const en: ITranslations = {
         'Simulated funds for testing. USD backs BTC/USD, the stocks and gold, and BRL backs USD/BRL. USD bought or sold on USD/BRL spot uses this same USD balance.',
       reset: 'Reset account',
       resetConfirm:
-        'Reset the account? Balances return to their starting amounts, and positions, spot holdings, open orders, fills and funds history are cleared.'
+        'Reset the account? Balances return to their starting amounts, and positions, spot holdings, open orders, fills, funds history and live strategies are cleared.'
     },
     backtest: {
       title: 'Backtest',
@@ -519,7 +519,64 @@ export const en: ITranslations = {
       value: 'Value',
       unrealizedPnl: 'Unrealized PnL'
     },
+    live: {
+      title: 'Live strategies',
+      start: 'Trade live',
+      startNote:
+        'Trades {symbol} spot with {money} of your account, checking the rules each time a {timeframe} candle closes. Always uses Binance prices.',
+      startButton: 'Start trading live',
+      started: 'Started. Later changes to the strategy do not affect it.',
+      startFailures: {
+        invalidStrategy: 'Fix the problems marked in the strategy first.',
+        symbolBusy:
+          'A strategy is already trading {symbol}. Stop it before starting another one.',
+        insufficientFunds:
+          'Your account does not have {money} free. Add funds, or lower the starting money.',
+        marketUnavailable:
+          'Market data is not ready yet. Try again in a moment.'
+      },
+      strategy: 'Strategy',
+      status: 'Status',
+      statuses: {
+        running: 'Running',
+        retrying: 'No prices, retrying',
+        stopped: 'Stopped'
+      },
+      nextCheck: 'Next check at {time} UTC',
+      failed: 'Could not load prices. Trying again every 30 seconds.',
+      stoppedAt: 'Stopped at {time} UTC',
+      stop: 'Stop',
+      stopAndSell: 'Stop and sell',
+      sellFailed:
+        'The sale was refused, so it is still running. You can stop it without selling.',
+      remove: 'Remove',
+      value: 'Value',
+      return: 'Return',
+      holding: 'Holding',
+      holdingAt: '{qty} {base} at {price}',
+      cash: 'Money left',
+      missing:
+        'Not enough past prices yet for {targets}. Conditions that use it count as false.',
+      issues: {
+        noFunds:
+          'Could not {side} at {time} UTC: not enough {quote} free in your account.',
+        noCoins:
+          'Could not {side} at {time} UTC: its {base} is set aside for your open orders.',
+        refused: 'Could not {side} at {time} UTC: the order was refused.',
+        soldByHand:
+          'Some of its {base} was sold outside the strategy. Noticed at {time} UTC, and counted as sold at that price.'
+      },
+      rules: 'Rules',
+      trades: 'Trades ({count})',
+      tradeCount: 'Trades',
+      noTrades: 'Nothing traded yet.',
+      missed: 'Filled at its past price, because the page was closed.',
+      soldOnStop: 'Sold when stopped',
+      note: 'The page has to be open to trade at live prices. What was missed while it was closed is worked out when you come back, at the prices of that time.'
+    },
     ordersPanel: {
+      strategies: 'Strategies',
+      strategiesEmpty: 'No live strategies. Start one from the Backtest page.',
       spot: 'Spot',
       spotEmpty: 'No spot holdings.',
       margin: 'Margin',

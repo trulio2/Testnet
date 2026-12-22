@@ -6,6 +6,7 @@ import ChangelogService from '@/modules/services/changelog/changelog.service'
 import HistoryRepository from '@/modules/services/history/history.repository'
 import HistoryService from '@/modules/services/history/history.service'
 import IndicatorsService from '@/modules/services/indicators/indicators.service'
+import LiveService from '@/modules/services/live/live.service'
 import LocaleService from '@/modules/services/locale/locale.service'
 import MarketRepository from '@/modules/services/market/market.repository'
 import MarketService from '@/modules/services/market/market.service'
@@ -17,6 +18,7 @@ import {
   type IHistoryService,
   type IMarketRepository,
   type IMarketService,
+  type ITradingService,
   REPOSITORIES,
   SERVICES
 } from '@/types'
@@ -45,6 +47,13 @@ class IoC {
         break
       case REPOSITORIES.CHANGELOG:
         newInstance = new ChangelogRepository()
+        break
+
+      case SERVICES.LIVE:
+        newInstance = new LiveService(
+          this.getOrCreateInstance<IMarketService>(SERVICES.MARKET),
+          this.getOrCreateInstance<ITradingService>(SERVICES.TRADING)
+        )
         break
 
       case SERVICES.LOCALE:

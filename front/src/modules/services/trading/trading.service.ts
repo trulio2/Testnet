@@ -13,6 +13,7 @@ import type {
   Order,
   OrderDraft,
   OrderRequest,
+  PastSpotTrade,
   PlaceOrderResult,
   Position,
   PositionView,
@@ -22,10 +23,12 @@ import type {
   SetLeverageResult,
   SimulationEvent,
   SimulationRun,
+  SpotFunds,
   SpotHoldingView,
   SymbolId,
   Trade,
   TradeMarket,
+  TradeSide,
   TradingAccount
 } from '@/types'
 import { CURRENCIES, getMidPrice, SYMBOLS } from '@/utils'
@@ -38,7 +41,9 @@ import {
   createAccount,
   DEFAULT_FEE_RATES,
   dismissNotices,
+  fillSpotAt,
   getAccountSummary,
+  getBookFillPrice,
   getLiquidationPrice,
   getSpendable,
   getSpotHoldingView,
@@ -80,6 +85,7 @@ export default class TradingService implements ITradingService {
   private balancesBeforeRun: TradingAccount['balances'] | null = null
   private retryTimer: ReturnType<typeof setTimeout> | null = null
   private resumeTimer: ReturnType<typeof setTimeout> | null = null
+  private resetListeners = new Set<() => void>()
   // Applied but not saved yet, because saving is throttled.
   private unsavedTimes: Partial<ProcessedTimes> = {}
 
@@ -344,12 +350,69 @@ export default class TradingService implements ITradingService {
     setDraft(symbol, { ...(drafts[symbol] ?? EMPTY_DRAFT), ...changes })
   }
 
+  // False until the time the page was closed has been replayed, so nothing new comes
+  // before what is still missing.
+  public canTrade(symbol: SymbolId): boolean {
+    return (
+      this.marketService.isLive(symbol) &&
+      this.marketService.getLatestBook(symbol) !== undefined &&
+      !this.hasUnreplayedGap &&
+      !this.isFeedPaused(SYMBOLS[symbol].feed)
+    )
+  }
+
+  public readSpotFunds(symbol: SymbolId): SpotFunds {
+    const { account } = tradingStore.getState()
+    const marks = this.getLatestMarkPrices()
+    const { availableQty, qty } = getSpotHoldingView(account, symbol, marks)
+
+    return {
+      held: qty,
+      sellable: availableQty,
+      spendable: getSpendable(account, SYMBOLS[symbol].quote, marks),
+      takerRate: account.feeRates[symbol].taker
+    }
+  }
+
+  // What a market order of this size would fill at now.
+  public getMarketFillPrice(
+    symbol: SymbolId,
+    side: TradeSide,
+    qty: number
+  ): number | undefined {
+    const book = this.marketService.getLatestBook(symbol)
+
+    return getBookFillPrice(
+      (side === 'buy' ? book?.asks : book?.bids) ?? [],
+      qty
+    )
+  }
+
+  public fillPastSpot(trade: PastSpotTrade): PlaceOrderResult {
+    if (!this.canTrade(trade.symbol)) {
+      return { ok: false, reason: 'marketUnavailable' }
+    }
+
+    const { account, setAccount } = tradingStore.getState()
+    const result = fillSpotAt(account, trade, this.getLatestMarkPrices())
+
+    if (!result.ok) return result
+
+    setAccount(result.account)
+
+    return { ok: true, fill: result.fill }
+  }
+
+  public subscribeReset(listener: () => void): () => void {
+    this.resetListeners.add(listener)
+
+    return () => {
+      this.resetListeners.delete(listener)
+    }
+  }
+
   public placeOrder(request: OrderRequest): PlaceOrderResult {
-    if (
-      !this.marketService.isLive(request.symbol) ||
-      this.hasUnreplayedGap ||
-      this.isFeedPaused(SYMBOLS[request.symbol].feed)
-    ) {
+    if (!this.canTrade(request.symbol)) {
       return { ok: false, reason: 'marketUnavailable' }
     }
 
@@ -395,6 +458,7 @@ export default class TradingService implements ITradingService {
       ...createAccount(this.marketService.getMarketTime()),
       feeRates: account.feeRates
     })
+    this.resetListeners.forEach((listener) => listener())
   }
 
   // Trading stays paused from here until the gap is replayed, or two paths could

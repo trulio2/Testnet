@@ -414,7 +414,51 @@ interface IComponents {
     value: string
     unrealizedPnl: string
   }
+  live: {
+    title: string
+    start: string
+    startNote: string
+    startButton: string
+    started: string
+    startFailures: {
+      invalidStrategy: string
+      symbolBusy: string
+      insufficientFunds: string
+      marketUnavailable: string
+    }
+    strategy: string
+    status: string
+    statuses: { running: string; retrying: string; stopped: string }
+    nextCheck: string
+    failed: string
+    stoppedAt: string
+    stop: string
+    stopAndSell: string
+    sellFailed: string
+    remove: string
+    value: string
+    return: string
+    holding: string
+    holdingAt: string
+    cash: string
+    missing: string
+    issues: {
+      noFunds: string
+      noCoins: string
+      refused: string
+      soldByHand: string
+    }
+    rules: string
+    trades: string
+    tradeCount: string
+    noTrades: string
+    missed: string
+    soldOnStop: string
+    note: string
+  }
   ordersPanel: {
+    strategies: string
+    strategiesEmpty: string
     spot: string
     spotEmpty: string
     margin: string

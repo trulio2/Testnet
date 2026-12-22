@@ -2,8 +2,10 @@ import type {
   AverageTimeframe,
   Candle,
   ConditionTarget,
+  HistoryRequest,
   HistorySource,
   MarketTarget,
+  Strategy,
   Timeframe
 } from '@/types'
 import {
@@ -76,6 +78,33 @@ export function getWarmupMs(
 
   // Holidays can close the market for a few days in a row.
   return (seconds + (isContinuous ? 0 : WEEK_SECONDS)) * 1000
+}
+
+// The candle sizes some strategies need, and how long before their first candle each
+// has to start.
+export function getWarmups(
+  strategies: Strategy[],
+  { source, timeframe }: Pick<HistoryRequest, 'source' | 'timeframe'>
+): Map<Timeframe, number> {
+  // One candle before the first, to tell whether that one crossed something.
+  const warmups = new Map([[timeframe, TIMEFRAME_SECONDS[timeframe] * 1000]])
+
+  const conditions = strategies
+    .flatMap(({ rules }) => rules)
+    .flatMap((rule) => rule.conditions)
+
+  for (const { target } of conditions) {
+    const size = getSourceTimeframe(target)
+
+    if (!size) continue
+
+    warmups.set(
+      size,
+      Math.max(warmups.get(size) ?? 0, getWarmupMs(target, source))
+    )
+  }
+
+  return warmups
 }
 
 // The first period is left out, because the prices may start in the middle of it.

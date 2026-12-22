@@ -10,6 +10,9 @@ import FundsHistory from './fundsHistory/FundsHistory'
 import HistoryForm from './history/HistoryForm'
 import HistoryResult from './history/HistoryResult'
 import LiquidationNotices from './liquidationNotices/LiquidationNotices'
+import LiveStrategies from './liveStrategies/LiveStrategies'
+import StartLive from './liveStrategies/StartLive'
+import MarketStats from './marketStats/MarketStats'
 import Navbar from './navbar/Navbar'
 import OrderBook from './orderBook/OrderBook'
 import OrderForm from './orderForm/OrderForm'
@@ -33,6 +36,8 @@ export {
   HistoryForm,
   HistoryResult,
   LiquidationNotices,
+  LiveStrategies,
+  MarketStats,
   Navbar,
   OrderBook,
   OrderForm,
@@ -43,6 +48,7 @@ export {
   SharedStrategyNotice,
   SimulationDialog,
   SpotBalance,
+  StartLive,
   StrategyBuilder,
   TickerBar,
   WalletBalance

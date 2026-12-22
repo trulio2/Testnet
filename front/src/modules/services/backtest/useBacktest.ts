@@ -158,7 +158,7 @@ export function useStrategyOptions() {
   return strategyOptions
 }
 
-function useStrategyLabel() {
+export function useStrategyLabel() {
   const { t } = useLocale()
 
   return ({ name, template }: Pick<SavedStrategy, 'name' | 'template'>) =>

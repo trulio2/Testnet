@@ -30,7 +30,8 @@
   gap: 16px;
 }
 
-.backtest-column {
+.backtest-column,
+.backtest-actions {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -41,6 +42,98 @@
   border: 1px solid var(--dash-border);
   border-radius: 6px;
   background: var(--dash-panel);
+}
+
+.live-strategies {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.live-strategies p {
+  font-size: 12px;
+}
+
+.live-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--dash-border);
+  border-radius: 6px;
+  background: var(--dash-panel-strong);
+}
+
+.live-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.live-card h3 {
+  margin: 0;
+  color: var(--dash-text);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.4;
+}
+
+.live-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.live-stats dt {
+  color: var(--dash-muted);
+  font-size: 11px;
+}
+
+.live-stats dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.backtest-page .live-warning {
+  color: var(--dash-yellow);
+}
+
+.live-card summary {
+  width: fit-content;
+  color: var(--dash-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.live-card details[open] summary {
+  margin-bottom: 6px;
+}
+
+.live-card .backtest-trades-scroll {
+  max-height: 260px;
+}
+
+.live-card th {
+  background: var(--dash-panel-strong);
+}
+
+.live-card .live-reasons {
+  min-width: 190px;
+  color: var(--dash-muted);
+  white-space: normal;
+}
+
+.live-reasons em {
+  display: block;
+  color: var(--dash-yellow);
+  font-style: normal;
 }
 
 .history-panel h2 {
@@ -671,6 +764,7 @@
 .backtest-trades td button:focus-visible,
 .backtest-lines button:focus-visible,
 .backtest-comparison summary:focus-visible,
+.live-card summary:focus-visible,
 .strategy-line select:focus-visible,
 .strategy-line input:focus-visible,
 .strategy-remove:focus-visible,

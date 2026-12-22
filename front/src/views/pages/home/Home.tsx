@@ -1,6 +1,7 @@
 import { Navigate } from 'react-router-dom'
 import {
   AccountSummary,
+  MarketStats,
   OrderBook,
   OrderForm,
   OrdersPanel,
@@ -20,6 +21,7 @@ function Home() {
       <div className="trade-grid">
         <aside className="trade-panel order-panel">
           <OrderForm key={symbol} symbol={symbol} />
+          <MarketStats symbol={symbol} />
           <AccountSummary symbol={symbol} />
         </aside>
         <div className="trade-center">

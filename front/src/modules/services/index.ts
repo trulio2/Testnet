@@ -29,6 +29,13 @@ import {
   useIndicatorOptions,
   useIndicators
 } from './indicators'
+import {
+  LiveService,
+  useLiveActions,
+  useLiveStrategies,
+  useLiveStrategy,
+  useStartLive
+} from './live'
 import { LocaleService, useLocale } from './locale'
 import {
   MarketRepository,
@@ -80,6 +87,7 @@ export {
   HistoryRepository,
   HistoryService,
   IndicatorsService,
+  LiveService,
   LocaleService,
   MarketRepository,
   MarketService,
@@ -109,6 +117,10 @@ export {
   useLeverage,
   useLiquidationNotices,
   useLiquidationPrice,
+  useLiveActions,
+  useLiveStrategies,
+  useLiveStrategy,
+  useStartLive,
   useLastPrice,
   useLocale,
   useMarkPrice,

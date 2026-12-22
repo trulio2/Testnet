@@ -4,7 +4,9 @@ import {
   BacktestSummary,
   HistoryForm,
   HistoryResult,
+  LiveStrategies,
   SharedStrategyNotice,
+  StartLive,
   StrategyBuilder
 } from '@/components'
 import { useHistoryLoad, useLocale } from '@/modules/services'
@@ -24,9 +26,13 @@ function Backtest() {
       <div className="backtest-layout">
         <div className="backtest-column">
           <HistoryForm />
-          <BacktestSettings />
+          <div className="backtest-actions">
+            <BacktestSettings />
+            <StartLive />
+          </div>
         </div>
         <div className="backtest-column">
+          <LiveStrategies />
           <StrategyBuilder />
           <BacktestSummary />
           <BacktestComparison />

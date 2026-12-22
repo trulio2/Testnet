@@ -74,6 +74,24 @@ export interface Strategy {
   maxInvested: number | null
 }
 
+// The strategy's own money and holding.
+export interface Portfolio {
+  cash: number
+  qty: number
+  averagePrice: number
+  // Paid for what is still held.
+  buyFees: number
+}
+
+export interface RuleState {
+  // Acted since its conditions last became true.
+  hasActed: boolean
+  // Candles checked since then.
+  candlesSince: number
+}
+
+export type RuleStates = Record<number, RuleState>
+
 export interface BacktestCosts {
   // Rates, not percentages: 0.0005 is 0.05%.
   feeRate: number

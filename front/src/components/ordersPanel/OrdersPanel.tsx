@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import {
   useFills,
+  useLiveActions,
+  useLiveStrategies,
+  useLiveStrategy,
   useLocale,
   useOpenOrders,
   useOrderTypeLabel,
@@ -10,9 +13,15 @@ import {
   useTradingActions,
   useMoneyFormat
 } from '@/modules/services'
-import type { Fill, Order, PositionView, SpotHoldingView } from '@/types'
+import type {
+  Fill,
+  LiveStrategy,
+  Order,
+  PositionView,
+  SpotHoldingView
+} from '@/types'
 
-type PanelTab = 'positions' | 'spot' | 'orders' | 'fills'
+type PanelTab = 'positions' | 'spot' | 'orders' | 'fills' | 'strategies'
 
 function getPnlClass(value: number) {
   if (value === 0) return undefined
@@ -179,6 +188,44 @@ function FillRow({ fill }: { fill: Fill }) {
   )
 }
 
+function StrategyRow({ run }: { run: LiveStrategy }) {
+  const { t } = useLocale()
+  const { config, formatPercent, formatQty } = useSymbol(run.symbol)
+  const { formatMoney } = useMoneyFormat()
+  const { equity, isFailed, label, profit, returnRate } = useLiveStrategy(run)
+  const { remove, stop } = useLiveActions()
+  const status = run.stopped ? 'stopped' : isFailed ? 'retrying' : 'running'
+
+  return (
+    <tr>
+      <td>{label}</td>
+      <td>
+        {config.label} {run.timeframe}
+      </td>
+      <td>{t(`components.live.statuses.${status}`)}</td>
+      <td>
+        {formatQty(run.portfolio.qty)} {config.base}
+      </td>
+      <td>
+        {formatMoney(equity)} {config.quote}
+      </td>
+      <td className={getPnlClass(profit)}>
+        {formatPercent(returnRate * 100)}%
+      </td>
+      <td>{run.tradeCount}</td>
+      <td>
+        <button
+          type="button"
+          className="panel-action"
+          onClick={() => (run.stopped ? remove(run.id) : stop(run.id))}
+        >
+          {t(`components.live.${run.stopped ? 'remove' : 'stop'}`)}
+        </button>
+      </td>
+    </tr>
+  )
+}
+
 export default function OrdersPanel() {
   const { t } = useLocale()
   const [tab, setTab] = useState<PanelTab>('positions')
@@ -186,14 +233,22 @@ export default function OrdersPanel() {
   const spotHoldings = useSpotHoldings()
   const orders = useOpenOrders()
   const fills = useFills()
+  const strategies = useLiveStrategies()
 
   const counts: Record<PanelTab, number> = {
     positions: positions.length,
     spot: spotHoldings.length,
     orders: orders.length,
-    fills: fills.length
+    fills: fills.length,
+    strategies: strategies.length
   }
-  const tabs: PanelTab[] = ['positions', 'spot', 'orders', 'fills']
+  const tabs: PanelTab[] = [
+    'positions',
+    'spot',
+    'orders',
+    'fills',
+    'strategies'
+  ]
   const label = (key: string) => t(`components.ordersPanel.${key}`)
 
   return (
@@ -298,6 +353,27 @@ export default function OrdersPanel() {
                 <tbody>
                   {fills.map((fill) => (
                     <FillRow key={fill.id} fill={fill} />
+                  ))}
+                </tbody>
+              </>
+            )}
+            {tab === 'strategies' && (
+              <>
+                <thead>
+                  <tr>
+                    <th>{t('components.live.strategy')}</th>
+                    <th>{label('symbol')}</th>
+                    <th>{t('components.live.status')}</th>
+                    <th>{t('components.live.holding')}</th>
+                    <th>{t('components.live.value')}</th>
+                    <th>{t('components.live.return')}</th>
+                    <th>{t('components.live.tradeCount')}</th>
+                    <th aria-label={t('components.live.stop')} />
+                  </tr>
+                </thead>
+                <tbody>
+                  {strategies.map((run) => (
+                    <StrategyRow key={run.id} run={run} />
                   ))}
                 </tbody>
               </>

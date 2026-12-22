@@ -17,6 +17,7 @@ import type {
   OrderRejection,
   OrderResult,
   OrderSubmission,
+  PastSpotTrade,
   Position,
   PriceCrossing,
   PriceMove,
@@ -811,6 +812,38 @@ export function submitOrder(
     order,
     account: { ...withId, openOrders: [...withId.openOrders, order] }
   }
+}
+
+// Fills a spot trade at a price and time from the past, under the same limits as one
+// placed now. For what a strategy would have done while the page was closed.
+export function fillSpotAt(
+  account: TradingAccount,
+  { symbol, side, qty, price, time }: PastSpotTrade,
+  marks: MarkPrices
+): OrderResult {
+  const order: Order = {
+    id: account.nextId,
+    market: 'spot',
+    symbol,
+    side,
+    qty,
+    price,
+    createdAt: time
+  }
+  const fee = qty * price * account.feeRates[symbol].taker
+  const rejection = getSpotRejection(account, order, fee, marks)
+
+  return rejection
+    ? { ok: false, reason: rejection }
+    : {
+        ok: true,
+        ...fillOrder(
+          { ...account, nextId: account.nextId + 1 },
+          order,
+          'taker',
+          time
+        )
+      }
 }
 
 function fillOrder(
