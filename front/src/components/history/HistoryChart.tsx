@@ -4,6 +4,7 @@ import type { Candle, SymbolId } from '@/types'
 import {
   type CandleChart,
   createCandleChart,
+  FULL_RANGE_TIME_SCALE,
   setChartData
 } from '../priceChart/candleChart'
 
@@ -22,6 +23,7 @@ export default function HistoryChart({ symbol, candles }: HistoryChartProps) {
 
     const view = createCandleChart(containerRef.current)
 
+    view.chart.applyOptions({ timeScale: FULL_RANGE_TIME_SCALE })
     viewRef.current = view
 
     return () => {

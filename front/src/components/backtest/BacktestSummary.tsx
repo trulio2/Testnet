@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import {
   useBacktest,
   useConditionLabel,
@@ -7,7 +7,9 @@ import {
   useMoneyFormat,
   useSymbol
 } from '@/modules/services'
-import type { BacktestConfig, BacktestResult } from '@/types'
+import type { BacktestConfig, BacktestResult, BacktestTrade } from '@/types'
+import BacktestCharts from './BacktestCharts'
+import BacktestTrades from './BacktestTrades'
 
 // Weekends and holidays can put the first price a few days after the chosen date.
 const LATE_START_MS = 7 * 86_400_000
@@ -55,6 +57,7 @@ function Results({
     formatQty
   } = useSymbol(request.symbol)
   const getConditionLabel = useConditionLabel()
+  const [focus, setFocus] = useState<{ trade: BacktestTrade } | null>(null)
   const { candles, holding, lateConditions, stats, trades } = result
   const start = candles[0].time * 1000
   const end = candles[candles.length - 1].time * 1000
@@ -165,6 +168,14 @@ function Results({
             })}
         </Stat>
       </dl>
+      <BacktestCharts config={config} result={result} focus={focus} />
+      {trades.length > 0 && (
+        <BacktestTrades
+          config={config}
+          trades={trades}
+          onSelect={(trade) => setFocus({ trade })}
+        />
+      )}
     </>
   )
 }

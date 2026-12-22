@@ -117,6 +117,26 @@ interface IComponents {
       stillHeld: string
       stillHeldNote: string
     }
+    charts: {
+      price: string
+      value: string
+      strategy: string
+      hold: string
+      start: string
+    }
+    trades: {
+      title: string
+      time: string
+      rule: string
+      price: string
+      quantity: string
+      total: string
+      result: string
+      why: string
+      show: string
+      more: string
+      note: string
+    }
   }
   history: {
     title: string

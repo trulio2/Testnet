@@ -26,6 +26,9 @@
   --dash-green: #35d07f;
   --dash-yellow: #f5c542;
   --dash-red: #ff4d5e;
+  /* Told apart by color blind readers too, on the panel color. */
+  --chart-strategy: #17a2a6;
+  --chart-hold: #c98500;
 
   font: 18px/145% var(--sans);
   letter-spacing: 0.18px;

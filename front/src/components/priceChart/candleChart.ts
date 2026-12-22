@@ -21,6 +21,22 @@ export interface CandleChart {
   downColor: string
 }
 
+export interface LineChart {
+  chart: IChartApi
+  strategy: ISeriesApi<'Line'>
+  buyAndHold: ISeriesApi<'Line'>
+}
+
+// For prices that are all there from the start. The default spacing would only fit
+// the last thousand or so.
+export const FULL_RANGE_TIME_SCALE = {
+  minBarSpacing: 0.001,
+  rightOffset: 0,
+  secondsVisible: false,
+  fixLeftEdge: true,
+  fixRightEdge: true
+}
+
 export function readToken(name: string) {
   return getComputedStyle(document.documentElement)
     .getPropertyValue(name)
@@ -49,12 +65,10 @@ export function setChartData(view: CandleChart, data: Candle[]) {
   view.volume.setData(data.map((candle) => toVolumeData(candle, view)))
 }
 
-// Candles with volume below them, in the app's colors.
-export function createCandleChart(container: HTMLElement): CandleChart {
+function createBaseChart(container: HTMLElement): IChartApi {
   const border = readToken('--dash-border')
-  const upColor = readToken('--dash-green')
-  const downColor = readToken('--dash-red')
-  const chart = createChart(container, {
+
+  return createChart(container, {
     autoSize: true,
     layout: {
       background: { type: ColorType.Solid, color: readToken('--dash-panel') },
@@ -77,6 +91,13 @@ export function createCandleChart(container: HTMLElement): CandleChart {
       rightOffset: RIGHT_OFFSET_CANDLES
     }
   })
+}
+
+// Candles with volume below them, in the app's colors.
+export function createCandleChart(container: HTMLElement): CandleChart {
+  const upColor = readToken('--dash-green')
+  const downColor = readToken('--dash-red')
+  const chart = createBaseChart(container)
   const candles = chart.addCandlestickSeries({
     upColor,
     downColor,
@@ -99,4 +120,23 @@ export function createCandleChart(container: HTMLElement): CandleChart {
   })
 
   return { chart, candles, volume, upColor, downColor }
+}
+
+// What the account would be worth, with the strategy and by only holding.
+export function createLineChart(container: HTMLElement): LineChart {
+  const chart = createBaseChart(container)
+  const addLine = (token: string) =>
+    chart.addLineSeries({
+      color: readToken(token),
+      lineWidth: 2,
+      priceLineVisible: false
+    })
+
+  // The chart above it already shows the logo.
+  chart.applyOptions({ layout: { attributionLogo: false } })
+
+  // The strategy last, so it's drawn on top.
+  const buyAndHold = addLine('--chart-hold')
+
+  return { chart, buyAndHold, strategy: addLine('--chart-strategy') }
 }

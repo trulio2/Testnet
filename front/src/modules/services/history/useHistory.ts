@@ -6,7 +6,7 @@ import {
   SERVICES,
   type SymbolId
 } from '@/types'
-import { HISTORY_YEARS, toIsoDate } from '@/utils'
+import { formatCandleTime, HISTORY_YEARS, toIsoDate } from '@/utils'
 
 const historyService = IoC.getOrCreateInstance<IHistoryService>(
   SERVICES.HISTORY
@@ -27,7 +27,8 @@ const historyConfig = {
   timeframes: marketService.getTimeframes(),
   years: HISTORY_YEARS,
   getSources: (symbol: SymbolId) => historyService.getSources(symbol),
-  formatDate: toIsoDate
+  formatDate: toIsoDate,
+  formatCandleTime
 }
 
 export function useHistoryActions() {

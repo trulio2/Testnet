@@ -164,6 +164,26 @@ export const pt: ITranslations = {
         realized: 'Lucro das vendas',
         stillHeld: 'Ainda em carteira no fim',
         stillHeldNote: 'Comprado a {price} em média: {result}'
+      },
+      charts: {
+        price: 'Preço e negociações',
+        value: 'Valor da conta',
+        strategy: 'Estratégia',
+        hold: 'Comprar e manter',
+        start: 'Início'
+      },
+      trades: {
+        title: 'Negociações ({count})',
+        time: 'Horário (UTC)',
+        rule: 'Regra',
+        price: 'Preço',
+        quantity: 'Quantidade',
+        total: 'Total',
+        result: 'Resultado',
+        why: 'O que era verdade',
+        show: 'Mostrar no gráfico',
+        more: 'Mostrar mais (faltam {count})',
+        note: 'Os resultados incluem as taxas das compras e da venda. Selecione um horário para ver a negociação no gráfico.'
       }
     },
     history: {

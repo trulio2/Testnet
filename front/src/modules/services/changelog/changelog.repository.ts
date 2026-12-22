@@ -13,6 +13,10 @@ export default class ChangelogRepository implements IChangelogRepository {
           {
             type: 'added',
             text: 'Backtest results with return, largest drop, winning sells and fees, next to simply buying and holding. Strategies are saved in this browser, and there are templates to start from.'
+          },
+          {
+            type: 'added',
+            text: 'Backtest charts with every buy and sell on the price, the account value next to buying and holding, and a list of trades with the conditions that caused each one.'
           }
         ]
       },

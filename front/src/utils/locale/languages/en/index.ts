@@ -155,6 +155,26 @@ export const en: ITranslations = {
         realized: 'Profit from sells',
         stillHeld: 'Still held at the end',
         stillHeldNote: 'Bought at {price} on average: {result}'
+      },
+      charts: {
+        price: 'Price and trades',
+        value: 'Account value',
+        strategy: 'Strategy',
+        hold: 'Buy and hold',
+        start: 'Start'
+      },
+      trades: {
+        title: 'Trades ({count})',
+        time: 'Time (UTC)',
+        rule: 'Rule',
+        price: 'Price',
+        quantity: 'Quantity',
+        total: 'Total',
+        result: 'Result',
+        why: 'What was true',
+        show: 'Show on the chart',
+        more: 'Show more ({count} left)',
+        note: 'Results include the fees of both the buys and the sell. Select a time to see that trade on the chart.'
       }
     },
     history: {
